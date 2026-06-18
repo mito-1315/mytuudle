@@ -144,13 +144,13 @@ export function RegisterPage() {
                 <div>
                   <label className="block text-xs text-muted-foreground mb-1.5">First Name</label>
                   <input className={inputCls('firstName')} value={form.firstName}
-                    onChange={e => set('firstName', e.target.value)} placeholder="Akshara" />
+                    onChange={e => set('firstName', e.target.value)} placeholder="John" />
                   {errors.firstName && <p className="text-xs text-destructive mt-1">{errors.firstName}</p>}
                 </div>
                 <div>
                   <label className="block text-xs text-muted-foreground mb-1.5">Last Name</label>
                   <input className={inputCls('lastName')} value={form.lastName}
-                    onChange={e => set('lastName', e.target.value)} placeholder="A" />
+                    onChange={e => set('lastName', e.target.value)} placeholder="Doe" />
                   {errors.lastName && <p className="text-xs text-destructive mt-1">{errors.lastName}</p>}
                 </div>
               </div>
@@ -158,13 +158,13 @@ export function RegisterPage() {
                 <div>
                   <label className="block text-xs text-muted-foreground mb-1.5">Username</label>
                   <input className={inputCls('username')} value={form.username}
-                    onChange={e => set('username', e.target.value)} placeholder="akshara_a" />
+                    onChange={e => set('username', e.target.value)} placeholder="johndoe" />
                   {errors.username && <p className="text-xs text-destructive mt-1">{errors.username}</p>}
                 </div>
                 <div>
                   <label className="block text-xs text-muted-foreground mb-1.5">Email Address</label>
                   <input className={inputCls('email')} value={form.email} type="email"
-                    onChange={e => set('email', e.target.value)} placeholder="akshara@psgtech.edu" />
+                    onChange={e => set('email', e.target.value)} placeholder="johndoe@example.com" />
                   {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
                 </div>
               </div>
@@ -197,7 +197,7 @@ export function RegisterPage() {
               <div>
                 <label className="block text-xs text-muted-foreground mb-1.5">College / University</label>
                 <input className={inputCls('college')} value={form.college}
-                  onChange={e => set('college', e.target.value)} placeholder="PSG College of Technology" />
+                  onChange={e => set('college', e.target.value)} placeholder="Your University" />
                 {errors.college && <p className="text-xs text-destructive mt-1">{errors.college}</p>}
               </div>
               <div className="grid grid-cols-2 gap-4">

@@ -66,7 +66,7 @@ export function ProfilePage() {
           <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground mb-5">
             <div className="flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5" />
-              {user.college || 'PSG College of Technology'}
+              {user.college || 'Your College'}
             </div>
             {user.memberSince && (
               <div className="flex items-center gap-1.5">
@@ -94,7 +94,7 @@ export function ProfilePage() {
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           {[
-            { label: 'College', value: user.college || 'PSG College of Technology' },
+            { label: 'College', value: user.college || 'Your College' },
             { label: 'Department', value: user.department },
             { label: 'Year', value: user.year ? `${user.year}${['st', 'nd', 'rd', 'th'][Math.min(user.year - 1, 3)]} Year` : '—' },
             { label: 'Section', value: user.section || '—' },

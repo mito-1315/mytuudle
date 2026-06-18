@@ -97,7 +97,7 @@ export function AdminLoginPage() {
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="admin@psgtech.edu"
+                placeholder="admin@example.com"
                 autoComplete="username"
               />
             </div>
@@ -148,7 +148,7 @@ export function AdminLoginPage() {
           {/* Demo hint */}
           <div className="mt-5 pt-5 border-t border-white/5">
             <p className="text-xs text-white/20 text-center">
-              Demo: <span className="font-mono text-white/30">admin@psgtech.edu</span> / <span className="font-mono text-white/30">admin123</span>
+              Demo: <span className="font-mono text-white/30">admin@example.com</span> / <span className="font-mono text-white/30">admin123</span>
             </p>
           </div>
         </div>

@@ -20,7 +20,7 @@ export function LoginPage() {
     if (!email || !password) { setError('Please fill in all fields.'); return }
     setLoading(true)
     try {
-      if (email.toLowerCase().trim() === 'admin@psgtech.edu' || email.toLowerCase().trim() === 'admin') {
+      if (email.toLowerCase().trim() === 'admin@example.com' || email.toLowerCase().trim() === 'admin') {
         setError('Administrator accounts must sign in via the admin portal.')
         setLoading(false)
         return
@@ -49,10 +49,8 @@ export function LoginPage() {
         </div>
         <div className="relative z-10 flex flex-col h-full p-12">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-              <Code2 className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-white font-bold text-xl tracking-tight">CodeLearn</span>
+            
+            <span className="text-white font-bold text-xl tracking-tight">MyTuudle</span>
           </div>
           <div className="flex-1 flex flex-col justify-center">
             <h1 className="text-white font-bold leading-tight mb-4" style={{ fontSize: '2.4rem' }}>
@@ -75,7 +73,7 @@ export function LoginPage() {
               ))}
             </div>
           </div>
-          <p className="text-indigo-400 text-xs">© 2026 CodeLearn · PSG College of Technology</p>
+          <p className="text-indigo-400 text-xs">© 2026 MyTuudle</p>
         </div>
       </div>
 
@@ -102,7 +100,7 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1.5">Email or Username</label>
-              <input className={field} type="text" value={email} onChange={e => setEmail(e.target.value)} placeholder="akshara@psgtech.edu" />
+              <input className={field} type="text" value={email} onChange={e => setEmail(e.target.value)} placeholder="johndoe@example.com" />
             </div>
             <div>
               <div className="flex justify-between items-center mb-1.5">
@@ -131,15 +129,6 @@ export function LoginPage() {
             Don't have an account?{' '}
             <Link to="/register" className="text-primary font-medium hover:underline">Create account</Link>
           </p>
-
-          <div className="mt-7 rounded-xl border border-border bg-secondary p-4">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-2.5">Demo Account</p>
-            <button onClick={() => { setEmail('akshara@psgtech.edu'); setPassword('student123') }}
-              className="w-full text-left px-3 py-2 rounded-lg bg-card border border-border hover:border-primary/50 hover:bg-accent transition-all text-xs">
-              <span className="font-semibold text-foreground">Student:</span>
-              <span className="text-muted-foreground ml-1">akshara@psgtech.edu / student123</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>
