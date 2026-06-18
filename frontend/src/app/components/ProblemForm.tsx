@@ -1,8 +1,126 @@
 import { useState, useRef, useEffect } from 'react'
 import {
-  Save, Send, Archive, X, Plus, Trash2, Eye, Check, FileCode2, Upload, ChevronDown, ChevronUp, AlertCircle
+  Save, Send, Archive, X, Plus, Trash2, Eye, Check, FileCode2, Upload, ChevronDown, ChevronUp, AlertCircle, Copy
 } from 'lucide-react'
 import { adminService } from '../services/admin.service'
+
+const EXAMPLE_JSON = `{
+  "title": "Missing Number",
+  "difficulty": "Easy",
+  "visibility": "Published",
+  "estimatedTime": 20,
+  "topics": ["Arrays", "Bit Manipulation"],
+  "tags": ["array", "math", "xor"],
+  "statement": "Given an array \`nums\` containing \`n\` distinct numbers in the range \`[0, n]\`, return the only number in the range that is missing from the array.\\n\\n**Example 1:**\\n\`\`\`java\\nInput: nums = [3,0,1]\\nOutput: 2\\nExplanation: n = 3, range [0,3], 2 is missing.\\n\`\`\`\\n\\n**Example 2:**\\n\`\`\`java\\nInput: nums = [0,1]\\nOutput: 2\\nExplanation: n = 2, range [0,2], 2 is missing.\\n\`\`\`",
+  "inputFormat": "First line: integer n\\nSecond line: n space-separated integers",
+  "outputFormat": "Print the single missing integer.",
+  "constraints": [
+    { "variable": "n", "min": "1", "max": "10^4", "type": "int" },
+    { "variable": "nums[i]", "min": "0", "max": "n", "type": "int" }
+  ],
+  "samples": [
+    {
+      "input": "3\\n3 0 1",
+      "output": "2",
+      "explanation": "Numbers 0,1,3 are present. 2 is missing from range [0,3]."
+    },
+    {
+      "input": "8\\n9 6 4 2 3 5 7 0 1",
+      "output": "8",
+      "explanation": "8 is the only number absent from the range [0,9]."
+    }
+  ],
+  "className": "Solution",
+  "methodName": "missingNumber",
+  "returnType": "int",
+  "parameters": [
+    { "name": "nums", "type": "int[]" }
+  ],
+  "starterCode": "class Solution {\\n    public int missingNumber(int[] nums) {\\n        // Write your code here\\n        return 0;\\n    }\\n}",
+  "hiddenCases": [
+    { "input": "1\\n0", "output": "1", "weight": 10, "caseType": "Boundary" },
+    { "input": "1\\n1", "output": "0", "weight": 10, "caseType": "Boundary" },
+    { "input": "5\\n0 1 2 3 4", "output": "5", "weight": 20, "caseType": "Normal" },
+    { "input": "9\\n9 6 4 2 3 5 7 0 1", "output": "8", "weight": 20, "caseType": "Normal" },
+    { "input": "10\\n0 1 2 3 4 5 6 7 8 9", "output": "10", "weight": 20, "caseType": "Edge" },
+    { "input": "6\\n3 0 1 4 6 2", "output": "5", "weight": 20, "caseType": "Normal" }
+  ],
+  "timeLimit": 2,
+  "memoryLimit": 256,
+  "maxOutputSize": 64,
+  "ignoreTrailingSpaces": true,
+  "ignoreEmptyLines": false,
+  "caseSensitive": true
+}`;
+
+const AI_PROMPT = `You are a coding challenge JSON generator for the MyTuudle online judge admin panel.
+
+I will describe a coding problem and you must output a SINGLE valid JSON object that exactly matches the MyTuudle Problem Script Framework. This JSON will be pasted directly into the admin panel's "Import from Script" textarea to auto-fill all problem form fields.
+
+════════════════════════════════════════════════
+STRICT OUTPUT RULES
+════════════════════════════════════════════════
+- Output ONLY the raw JSON object. No explanation, no markdown fences, no extra text.
+- All string values that contain newlines MUST use the escaped \\\\n character.
+- All numeric fields (estimatedTime, weight, timeLimit, memoryLimit, maxOutputSize) must be numbers, NOT strings.
+- "difficulty" must be exactly: Easy, Medium, or Hard
+- "visibility" must be exactly: Draft, Published, or Archived
+- "caseType" must be exactly: Normal, Edge, Boundary, or Stress
+- "topics" must only contain values from this allowed list:
+  Arrays, Strings, Hashing, Sorting, Binary Search, Linked List,
+  Stack, Queue, Trees, BST, Heap, Graph, Dynamic Programming,
+  Greedy, Backtracking, Bit Manipulation, Recursion, Sliding Window,
+  Two Pointers, Divide & Conquer
+- Hidden test case weights should ideally sum to 100.
+- Include at least 5 hidden test cases covering Normal, Edge, Boundary, and Stress types.
+- Include exactly 2 sample test cases.
+- starterCode must be valid Java with \\\\n for newlines (no actual newlines in the JSON string).
+
+════════════════════════════════════════════════
+REQUIRED JSON SCHEMA
+════════════════════════════════════════════════
+
+{
+  "title": "<Problem Title>",
+  "difficulty": "<Easy | Medium | Hard>",
+  "visibility": "Published",
+  "estimatedTime": 30,
+  "topics": ["<topic1>", "<topic2>"],
+  "tags": ["<tag1>", "<tag2>"],
+  "statement": "<Full Markdown problem description using \\\\n for newlines>",
+  "inputFormat": "<How input is provided line by line>",
+  "outputFormat": "<What the program must print>",
+  "constraints": [
+    { "variable": "<var>", "min": "<min>", "max": "<max>", "type": "<java type>" }
+  ],
+  "samples": [
+    { "input": "<raw input using \\\\n>", "output": "<expected output>", "explanation": "<explanation>" },
+    { "input": "<raw input using \\\\n>", "output": "<expected output>", "explanation": "<explanation>" }
+  ],
+  "className": "Solution",
+  "methodName": "<camelCase method name>",
+  "returnType": "<Java return type>",
+  "parameters": [
+    { "name": "<param name>", "type": "<Java type>" }
+  ],
+  "starterCode": "class Solution {\\\\\\\\n    public <returnType> <methodName>(<params>) {\\\\\\\\n        // Write your code here\\\\\\\\n        return <default return value>;\\\\\\\\n    }\\\\\\\\n}",
+  "hiddenCases": [
+    { "input": "<raw input>", "output": "<expected output>", "weight": 20, "caseType": "<Normal|Edge|Boundary|Stress>" }
+  ],
+  "timeLimit": 2,
+  "memoryLimit": 256,
+  "maxOutputSize": 64,
+  "ignoreTrailingSpaces": true,
+  "ignoreEmptyLines": false,
+  "caseSensitive": true
+}
+
+════════════════════════════════════════════════
+THE PROBLEM TO CONVERT
+════════════════════════════════════════════════
+
+[INSERT YOUR PROBLEM DESCRIPTION HERE]`;
+
 
 const TOPICS_OPTIONS = [
   'Arrays', 'Strings', 'Hashing', 'Sorting', 'Binary Search',
@@ -111,6 +229,17 @@ export function ProblemForm({ initialData, onClose, onSave }: {
   const [scriptOpen, setScriptOpen] = useState(false)
   const [scriptText, setScriptText] = useState('')
   const [scriptMsg, setScriptMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  const [showExampleJson, setShowExampleJson] = useState(false)
+  const [showAiPrompt, setShowAiPrompt] = useState(false)
+  const [copiedExample, setCopiedExample] = useState(false)
+  const [copiedPrompt, setCopiedPrompt] = useState(false)
+
+  const copyToClipboard = (text: string, setCopied: (b: boolean) => void) => {
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   const parseAndFill = () => {
     setScriptMsg(null)
@@ -373,11 +502,68 @@ export function ProblemForm({ initialData, onClose, onSave }: {
             <div className="px-5 pb-5 space-y-3 border-t border-primary/20">
               <p className="text-xs text-muted-foreground pt-3">
                 Paste a valid <strong>MyTuudle Problem JSON script</strong> below. Refer to{' '}
-                <code className="text-primary text-xs font-mono">backend/scripts/problemFramework.txt</code>{' '}
+                <code className="text-primary text-xs font-mono">@Docs/problemFramework.txt</code>{' '}
                 for the exact format, or use{' '}
-                <code className="text-primary text-xs font-mono">problemPrompt.txt</code>{' '}
+                <code className="text-primary text-xs font-mono">@Docs/problemPrompt.txt</code>{' '}
                 to generate one via ChatGPT / any AI.
               </p>
+
+              {/* Collapsible references inline */}
+              <div className="flex gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => { setShowExampleJson(prev => !prev); setShowAiPrompt(false) }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                    showExampleJson ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'
+                  }`}
+                >
+                  {showExampleJson ? 'Hide Example JSON' : 'Show Example JSON'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowAiPrompt(prev => !prev); setShowExampleJson(false) }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                    showAiPrompt ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'
+                  }`}
+                >
+                  {showAiPrompt ? 'Hide AI Prompt' : 'Show AI Prompt'}
+                </button>
+              </div>
+
+              {showExampleJson && (
+                <div className="border border-border rounded-lg bg-card p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">Example JSON: Missing Number</span>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(EXAMPLE_JSON, setCopiedExample)}
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs bg-muted border border-border rounded hover:bg-muted/80 text-foreground transition-all"
+                    >
+                      {copiedExample ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                      {copiedExample ? 'Copied!' : 'Copy JSON'}
+                    </button>
+                  </div>
+                  <pre className="text-[10px] font-mono bg-muted p-2 rounded max-h-48 overflow-y-auto text-foreground whitespace-pre">{EXAMPLE_JSON}</pre>
+                </div>
+              )}
+
+              {showAiPrompt && (
+                <div className="border border-border rounded-lg bg-card p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">AI Generation Prompt</span>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(AI_PROMPT, setCopiedPrompt)}
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs bg-muted border border-border rounded hover:bg-muted/80 text-foreground transition-all"
+                    >
+                      {copiedPrompt ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                      {copiedPrompt ? 'Copied!' : 'Copy Prompt'}
+                    </button>
+                  </div>
+                  <pre className="text-[10px] font-mono bg-muted p-2 rounded max-h-48 overflow-y-auto text-foreground whitespace-pre">{AI_PROMPT}</pre>
+                </div>
+              )}
+
               <textarea
                 value={scriptText}
                 onChange={e => { setScriptText(e.target.value); setScriptMsg(null) }}
