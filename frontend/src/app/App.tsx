@@ -102,8 +102,9 @@ export default function App() {
         const adminUserStr = localStorage.getItem('adminUser')
         if (adminUserStr) {
           try {
+            await adminService.getOverview()
             setUser(JSON.parse(adminUserStr))
-          } catch {
+          } catch (err) {
             localStorage.removeItem('adminAccessToken')
             localStorage.removeItem('adminUser')
           }
@@ -180,8 +181,8 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={user ? <Navigate to={user.role === 'admin' ? '/admin' : '/home'} replace /> : <LoginPage />} />
-            <Route path="/superUserAdmin" element={user?.role === 'admin' ? <Navigate to="/admin" replace /> : <AdminLoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/superUserAdmin" element={user ? <Navigate to={user.role === 'admin' ? '/admin' : '/home'} replace /> : <AdminLoginPage />} />
+            <Route path="/register" element={user ? <Navigate to={user.role === 'admin' ? '/admin' : '/home'} replace /> : <RegisterPage />} />
             <Route element={<ProtectedLayout />}>
               <Route path="/home" element={<HomePage />} />
               <Route path="/study-material" element={<StudyMaterialPage />} />

@@ -13,11 +13,28 @@ export function LoginPage() {
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!email || !password) { setError('Please fill in all fields.'); return }
+    const sanitizedEmail = email.trim();
+    if (!sanitizedEmail || !password) { setError('Please fill in all fields.'); return }
+    if (sanitizedEmail.length > 100) { setError('Username or Email is too long.'); return }
+    if (password.length > 128) { setError('Password is too long.'); return }
+
+    if (sanitizedEmail.includes('@')) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(sanitizedEmail)) {
+        setError('Please enter a valid email address.');
+        return;
+      }
+    } else {
+      const usernameRegex = /^[a-zA-Z0-9_]+$/;
+      if (!usernameRegex.test(sanitizedEmail)) {
+        setError('Username can only contain alphanumeric characters and underscores.');
+        return;
+      }
+    }
+
     setLoading(true)
     try {
       if (email.toLowerCase().trim() === 'admin@example.com' || email.toLowerCase().trim() === 'admin') {

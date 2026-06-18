@@ -32,20 +32,71 @@ export function RegisterPage() {
   const validate = () => {
     const e: Partial<Record<keyof FormData, string>> = {}
     if (step === 0) {
-      if (!form.firstName) e.firstName = 'Required'
-      if (!form.lastName) e.lastName = 'Required'
-      if (!form.username) e.username = 'Required'
-      if (!form.email || !form.email.includes('@')) e.email = 'Valid email required'
+      if (!form.firstName.trim()) {
+        e.firstName = 'Required'
+      } else if (form.firstName.length > 50) {
+        e.firstName = 'Max 50 characters'
+      } else if (/[<>&"'/]/.test(form.firstName)) {
+        e.firstName = 'Invalid characters'
+      }
+
+      if (!form.lastName.trim()) {
+        e.lastName = 'Required'
+      } else if (form.lastName.length > 50) {
+        e.lastName = 'Max 50 characters'
+      } else if (/[<>&"'/]/.test(form.lastName)) {
+        e.lastName = 'Invalid characters'
+      }
+
+      if (!form.username.trim()) {
+        e.username = 'Required'
+      } else if (form.username.length > 30) {
+        e.username = 'Max 30 characters'
+      } else if (!/^[a-zA-Z0-9_]+$/.test(form.username)) {
+        e.username = 'Alphanumeric & underscores only'
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!form.email) {
+        e.email = 'Required'
+      } else if (form.email.length > 100) {
+        e.email = 'Max 100 characters'
+      } else if (!emailRegex.test(form.email)) {
+        e.email = 'Valid email required'
+      }
+
       if (!form.password || form.password.length < 8 || !/[A-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
         e.password = 'Min 8 characters, 1 uppercase letter, 1 number'
       }
       if (form.password !== form.confirmPassword) e.confirmPassword = 'Passwords do not match'
     }
     if (step === 1) {
-      if (!form.college) e.college = 'Required'
-      if (!form.department) e.department = 'Required'
+      if (!form.college.trim()) {
+        e.college = 'Required'
+      } else if (form.college.length > 100) {
+        e.college = 'Max 100 characters'
+      } else if (/[<>&"'/]/.test(form.college)) {
+        e.college = 'Invalid characters'
+      }
+
+      if (!form.department.trim()) {
+        e.department = 'Required'
+      } else if (form.department.length > 100) {
+        e.department = 'Max 100 characters'
+      } else if (/[<>&"'/]/.test(form.department)) {
+        e.department = 'Invalid characters'
+      }
+
       if (!form.year) e.year = 'Required'
-      if (!form.registerNumber) e.registerNumber = 'Required'
+
+      if (!form.registerNumber.trim()) {
+        e.registerNumber = 'Required'
+      } else if (form.registerNumber.length > 30) {
+        e.registerNumber = 'Max 30 characters'
+      } else if (!/^[a-zA-Z0-9-]+$/.test(form.registerNumber)) {
+        e.registerNumber = 'Alphanumeric and hyphens only'
+      }
+
       if (!form.terms) e.terms = 'accept'
     }
     setErrors(e)

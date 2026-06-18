@@ -61,12 +61,41 @@ export function EditProfilePage() {
 
   const handleSave = async () => {
     setErrorMsg('')
+    const trimmedFirst = form.firstName.trim()
+    const trimmedLast = form.lastName.trim()
+
+    if (!trimmedFirst || !trimmedLast) {
+      setErrorMsg('First name and Last name are required.')
+      return
+    }
+    if (trimmedFirst.length > 50 || trimmedLast.length > 50) {
+      setErrorMsg('First name and Last name must be 50 characters or less.')
+      return
+    }
+    if (/[<>&"'/]/.test(trimmedFirst) || /[<>&"'/]/.test(trimmedLast)) {
+      setErrorMsg('Names cannot contain special characters (<, >, &, ", \', /).')
+      return
+    }
+    if (form.bio.length > 500) {
+      setErrorMsg('Bio must be 500 characters or less.')
+      return
+    }
+    if (form.section && (!/^[a-zA-Z0-9]+$/.test(form.section) || form.section.length > 10)) {
+      setErrorMsg('Section must be alphanumeric and 10 characters or less.')
+      return
+    }
+
     setLoading(true)
     try {
       // 1. Password change
       if (form.currentPassword || form.newPassword || form.confirmPassword) {
         if (!form.currentPassword || !form.newPassword) {
           setErrorMsg('Please enter current and new password.')
+          setLoading(false)
+          return
+        }
+        if (form.newPassword === form.currentPassword) {
+          setErrorMsg('New password cannot be the same as the current password.')
           setLoading(false)
           return
         }
@@ -88,8 +117,8 @@ export function EditProfilePage() {
 
       // 2. Profile Details Update
       const res = await userService.updateMe({
-        firstName: form.firstName,
-        lastName: form.lastName,
+        firstName: trimmedFirst,
+        lastName: trimmedLast,
         bio: form.bio,
         year: Number(form.year),
         section: form.section,
