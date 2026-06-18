@@ -1,4 +1,4 @@
-FROM node:20-slim
+FROM node:22-slim
 
 # Install OpenJDK 17 JDK (headless) and build-essential for clean environments
 RUN mkdir -p /usr/share/man/man1 && \

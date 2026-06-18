@@ -18,7 +18,7 @@ graph TD
 ```
 
 ### Key Architectural Features:
-- **Modular Docker Container**: The backend container bundles Node.js (v20) and OpenJDK (v17) to support both the REST API and compile-on-demand code verification.
+- **Modular Docker Container**: The backend container bundles Node.js (v22) and OpenJDK (v17) to support both the REST API and compile-on-demand code verification.
 - **Subprocess Isolation**: Submissions are compiled and run inside short-lived Java processes spawned by the backend.
 - **Security Sandboxing**: The JVM utilizes a custom Java Security Policy that strictly enforces access control boundaries.
 
