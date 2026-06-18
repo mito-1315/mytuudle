@@ -1,18 +1,35 @@
 'use strict';
 
 const { execFile, spawn } = require('child_process');
-const fs    = require('fs');
-const path  = require('path');
+const fs = require('fs');
+const path = require('path');
 const { v4: uuidv4 } = require('uuid');
-const util  = require('util');
+const util = require('util');
 const logger = require('../utils/logger');
 
 const execFileAsync = util.promisify(execFile);
 
-const JAVA_TEMP_DIR      = process.env.JAVA_TEMP_DIR      || './uploads/java_tmp';
+const JAVA_TEMP_DIR = process.env.JAVA_TEMP_DIR || './uploads/java_tmp';
 const COMPILE_TIMEOUT_MS = parseInt(process.env.JAVA_COMPILE_TIMEOUT_MS) || 10_000;
-const EXEC_TIMEOUT_MS    = parseInt(process.env.JAVA_EXEC_TIMEOUT_MS)    || 5_000;
-const MEMORY_LIMIT_MB    = parseInt(process.env.JAVA_MEMORY_LIMIT_MB)    || 256;
+const EXEC_TIMEOUT_MS = parseInt(process.env.JAVA_EXEC_TIMEOUT_MS) || 5_000;
+const MEMORY_LIMIT_MB = parseInt(process.env.JAVA_MEMORY_LIMIT_MB) || 256;
+
+// Security Manager is deprecated for removal in Java 17/21 and completely removed/unsupported in Java 24+.
+// Passing -Djava.security.manager on Java 24+ causes a VM initialization error.
+let isSecurityManagerSupported = true;
+try {
+  const { execSync } = require('child_process');
+  const versionOutput = execSync('java -version', { stdio: 'pipe', env: { PATH: process.env.PATH } }).toString();
+  const match = versionOutput.match(/(?:version|openjdk)\s+"?(\d+)/i);
+  if (match) {
+    const majorVersion = parseInt(match[1], 10);
+    if (majorVersion >= 24) {
+      isSecurityManagerSupported = false;
+    }
+  }
+} catch (e) {
+  // Safe fallback
+}
 
 /**
  * Decode HTML entities that may have been stored in DB (e.g. &lt; instead of <).
@@ -55,9 +72,9 @@ ${trimmed.split('\n').map(l => '    ' + l).join('\n')}
  */
 async function compileJava({ code, className = 'Solution', wrapperCode }) {
   const sanitizedClassName = className.replace(/[^a-zA-Z0-9_]/g, '');
-  const jobId  = uuidv4();
+  const jobId = uuidv4();
   const resolvedJavaTemp = path.resolve(JAVA_TEMP_DIR);
-  const jobDir  = path.resolve(resolvedJavaTemp, jobId);
+  const jobDir = path.resolve(resolvedJavaTemp, jobId);
   if (!jobDir.startsWith(resolvedJavaTemp)) {
     throw new Error('Invalid job directory path');
   }
@@ -83,7 +100,7 @@ async function compileJava({ code, className = 'Solution', wrapperCode }) {
       return { jobDir, success: true };
     } catch (compileErr) {
       // Cleanup on compilation error
-      try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) {}
+      try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) { }
       return {
         success: false,
         error: compileErr.stderr || compileErr.message,
@@ -91,7 +108,7 @@ async function compileJava({ code, className = 'Solution', wrapperCode }) {
     }
   } catch (err) {
     logger.error('Java compiler unexpected error', { error: err.message, jobId });
-    try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) {}
+    try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) { }
     return { success: false, error: err.message };
   }
 }
@@ -106,16 +123,24 @@ function runJava({ jobDir, testCaseIndex, timeLimit = 2, memoryLimit = MEMORY_LI
     const policyPath = path.resolve(__dirname, 'java.policy').replace(/\\/g, '/');
     const normalizedJobDir = jobDir.replace(/\\/g, '/');
 
-    const proc = spawn('java', [
+    const javaArgs = [
       `-Xmx${memoryLimit}m`,
       `-Xms32m`,
-      `-Djava.security.manager`,
-      `-Djava.security.policy=${policyPath}`,
+    ];
+    if (isSecurityManagerSupported) {
+      javaArgs.push(
+        `-Djava.security.manager`,
+        `-Djava.security.policy=${policyPath}`
+      );
+    }
+    javaArgs.push(
       `-Djob.dir=${normalizedJobDir}`,
       '-cp', jobDir,
       'SolutionWrapper',
       testCaseIndex.toString(),
-    ], {
+    );
+
+    const proc = spawn('java', javaArgs, {
       cwd: jobDir,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH },
@@ -163,7 +188,7 @@ function cleanupJob(jobDir) {
     if (jobDir) {
       fs.rmSync(jobDir, { recursive: true, force: true });
     }
-  } catch (_) {}
+  } catch (_) { }
 }
 
 /**
@@ -176,18 +201,18 @@ function cleanupJob(jobDir) {
  * @returns {object} { verdict, stdout, stderr, runtimeMs, error }
  */
 async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMORY_LIMIT_MB }) {
-  const jobId  = uuidv4();
+  const jobId = uuidv4();
   const resolvedJavaTemp = path.resolve(JAVA_TEMP_DIR);
-  const jobDir  = path.resolve(resolvedJavaTemp, jobId);
+  const jobDir = path.resolve(resolvedJavaTemp, jobId);
   if (!jobDir.startsWith(resolvedJavaTemp)) {
     throw new Error('Invalid job directory path');
   }
   const srcFile = path.join(jobDir, 'Solution.java');
 
-  let verdict    = 'Runtime Error';
-  let stdout     = '';
-  let stderr     = '';
-  let runtimeMs  = 0;
+  let verdict = 'Runtime Error';
+  let stdout = '';
+  let stderr = '';
+  let runtimeMs = 0;
 
   try {
     // 1. Setup temp directory
@@ -206,9 +231,9 @@ async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMO
       });
     } catch (compileErr) {
       return {
-        verdict:   'Compilation Error',
-        stdout:    '',
-        stderr:    compileErr.stderr || compileErr.message,
+        verdict: 'Compilation Error',
+        stdout: '',
+        stderr: compileErr.stderr || compileErr.message,
         runtimeMs: 0,
       };
     }
@@ -217,18 +242,18 @@ async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMO
     const executionTimeoutMs = Math.min(timeLimit * 1000, EXEC_TIMEOUT_MS);
 
     const execResult = await runWithStdin(jobDir, stdin, executionTimeoutMs, memoryLimit);
-    verdict    = execResult.verdict;
-    stdout     = execResult.stdout;
-    stderr     = execResult.stderr;
-    runtimeMs  = execResult.runtimeMs;
+    verdict = execResult.verdict;
+    stdout = execResult.stdout;
+    stderr = execResult.stderr;
+    runtimeMs = execResult.runtimeMs;
 
   } catch (err) {
     logger.error('Java executor unexpected error', { error: err.message, jobId });
     verdict = 'Runtime Error';
-    stderr  = err.message;
+    stderr = err.message;
   } finally {
     // 5. Cleanup temp dir
-    try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) {}
+    try { fs.rmSync(jobDir, { recursive: true, force: true }); } catch (_) { }
   }
 
   return { verdict, stdout, stderr, runtimeMs };
@@ -243,15 +268,23 @@ function runWithStdin(jobDir, stdin, timeoutMs, memoryMB) {
     const policyPath = path.resolve(__dirname, 'java.policy').replace(/\\/g, '/');
     const normalizedJobDir = jobDir.replace(/\\/g, '/');
 
-    const proc = spawn('java', [
+    const javaArgs = [
       `-Xmx${memoryMB}m`,
       `-Xms32m`,
-      `-Djava.security.manager`,
-      `-Djava.security.policy=${policyPath}`,
+    ];
+    if (isSecurityManagerSupported) {
+      javaArgs.push(
+        `-Djava.security.manager`,
+        `-Djava.security.policy=${policyPath}`
+      );
+    }
+    javaArgs.push(
       `-Djob.dir=${normalizedJobDir}`,
       '-cp', jobDir,
       'Solution',
-    ], {
+    );
+
+    const proc = spawn('java', javaArgs, {
       cwd: jobDir,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH },
