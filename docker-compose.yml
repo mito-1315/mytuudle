@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mytuudle-backend
+    ports:
+      - "6725:5000" # Map local API port to container backend port
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+      - /usr/src/app/uploads/java_tmp
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - FRONTEND_URL=http://localhost:5173
+      - JWT_SECRET=development_jwt_secret_must_be_very_long_at_least_64_characters
+      - JWT_REFRESH_SECRET=development_jwt_refresh_secret_must_be_very_long_at_least_64_characters
+      - ADMIN_JWT_SECRET=development_admin_jwt_secret_must_be_very_long_at_least_64_characters
+      - ADMIN_JWT_REFRESH_SECRET=development_admin_jwt_refresh_secret_must_be_very_long_at_least_64_characters
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - PROFILE_PICTURES_BUCKET=profile-pictures
+      - STUDY_MATERIALS_BUCKET=study-materials
+      - JAVA_EXEC_TIMEOUT_MS=5000
+      - JAVA_COMPILE_TIMEOUT_MS=10000
+      - JAVA_MEMORY_LIMIT_MB=256
+      - JAVA_TEMP_DIR=./uploads/java_tmp
+    command: npm run dev

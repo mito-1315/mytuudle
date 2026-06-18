@@ -75,6 +75,11 @@ export function EditProfilePage() {
           setLoading(false)
           return
         }
+        if (form.newPassword.length < 8 || !/[A-Z]/.test(form.newPassword) || !/[0-9]/.test(form.newPassword)) {
+          setErrorMsg('New password must be at least 8 characters and contain an uppercase letter and a number.')
+          setLoading(false)
+          return
+        }
         await userService.changePassword({
           currentPassword: form.currentPassword,
           newPassword: form.newPassword,

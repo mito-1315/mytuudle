@@ -97,10 +97,15 @@ function runJava({ jobDir, testCaseIndex, timeLimit = 2, memoryLimit = MEMORY_LI
   return new Promise((resolve) => {
     const startTime = Date.now();
     const timeoutMs = Math.min(timeLimit * 1000, EXEC_TIMEOUT_MS);
+    const policyPath = path.resolve(__dirname, 'java.policy').replace(/\\/g, '/');
+    const normalizedJobDir = jobDir.replace(/\\/g, '/');
 
     const proc = spawn('java', [
       `-Xmx${memoryLimit}m`,
       `-Xms32m`,
+      `-Djava.security.manager`,
+      `-Djava.security.policy=${policyPath}`,
+      `-Djob.dir=${normalizedJobDir}`,
       '-cp', jobDir,
       'SolutionWrapper',
       testCaseIndex.toString(),
@@ -223,10 +228,15 @@ async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMO
 function runWithStdin(jobDir, stdin, timeoutMs, memoryMB) {
   return new Promise((resolve) => {
     const startTime = Date.now();
+    const policyPath = path.resolve(__dirname, 'java.policy').replace(/\\/g, '/');
+    const normalizedJobDir = jobDir.replace(/\\/g, '/');
 
     const proc = spawn('java', [
       `-Xmx${memoryMB}m`,
       `-Xms32m`,
+      `-Djava.security.manager`,
+      `-Djava.security.policy=${policyPath}`,
+      `-Djob.dir=${normalizedJobDir}`,
       '-cp', jobDir,
       'Solution',
     ], {

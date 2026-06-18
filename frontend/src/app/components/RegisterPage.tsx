@@ -36,7 +36,9 @@ export function RegisterPage() {
       if (!form.lastName) e.lastName = 'Required'
       if (!form.username) e.username = 'Required'
       if (!form.email || !form.email.includes('@')) e.email = 'Valid email required'
-      if (!form.password || form.password.length < 6) e.password = 'Min 6 characters'
+      if (!form.password || form.password.length < 8 || !/[A-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
+        e.password = 'Min 8 characters, 1 uppercase letter, 1 number'
+      }
       if (form.password !== form.confirmPassword) e.confirmPassword = 'Passwords do not match'
     }
     if (step === 1) {
@@ -170,7 +172,7 @@ export function RegisterPage() {
                 <div>
                   <label className="block text-xs text-muted-foreground mb-1.5">Password</label>
                   <input className={inputCls('password')} value={form.password} type="password"
-                    onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" />
+                    onChange={e => set('password', e.target.value)} placeholder="Min 8 chars, 1 uppercase, 1 number" />
                   {errors.password && <p className="text-xs text-destructive mt-1">{errors.password}</p>}
                 </div>
                 <div>
