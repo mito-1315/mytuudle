@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
-import { Clock, CheckCircle2, Circle, ChevronLeft, ChevronRight, Filter, ArrowRight, BookOpen } from 'lucide-react'
+import { Clock, CheckCircle2, Circle, ChevronLeft, ChevronRight, Filter, ArrowRight, BookOpen, Calendar } from 'lucide-react'
 import { api } from '../services/api'
 
 type Challenge = {
@@ -29,11 +29,16 @@ const fmt = (d: string) => {
 export function ChallengesPage() {
   const navigate = useNavigate()
   const [dates, setDates] = useState<string[]>([])
-  const [dateIdx, setDateIdx] = useState(0)
+  const [selectedDate, setSelectedDate] = useState<string>('')
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [filter, setFilter] = useState<'All' | 'Easy' | 'Medium' | 'Hard'>('All')
   const [loadingDates, setLoadingDates] = useState(true)
   const [loadingChallenges, setLoadingChallenges] = useState(false)
+
+  // Calendar popover states
+  const [showCalendar, setShowCalendar] = useState(false)
+  const [calMonth, setCalMonth] = useState(new Date().getMonth())
+  const [calYear, setCalYear] = useState(new Date().getFullYear())
 
   // 1. Fetch available dates
   useEffect(() => {
@@ -42,14 +47,18 @@ export function ChallengesPage() {
         const res = await api.get('/challenges/dates')
         const fetchedDates = res.data.data.dates || []
         if (fetchedDates.length === 0) {
-          // Fallback to today
-          setDates([new Date().toISOString().split('T')[0]])
+          const today = new Date().toISOString().split('T')[0]
+          setDates([today])
+          setSelectedDate(today)
         } else {
           setDates(fetchedDates)
+          setSelectedDate(fetchedDates[0])
         }
       } catch (err) {
         console.error('Failed to fetch challenge dates:', err)
-        setDates([new Date().toISOString().split('T')[0]])
+        const today = new Date().toISOString().split('T')[0]
+        setDates([today])
+        setSelectedDate(today)
       } finally {
         setLoadingDates(false)
       }
@@ -57,26 +66,125 @@ export function ChallengesPage() {
     fetchDates()
   }, [])
 
-  // 2. Fetch challenges when selected date changes
-  const date = dates[dateIdx]
+  // Sync calendar display month/year when selectedDate changes
   useEffect(() => {
-    if (!date) return
+    if (selectedDate) {
+      const d = new Date(selectedDate)
+      if (!isNaN(d.getTime())) {
+        setCalMonth(d.getMonth())
+        setCalYear(d.getFullYear())
+      }
+    }
+  }, [selectedDate])
+
+  // 2. Fetch challenges when selected date changes
+  useEffect(() => {
+    if (!selectedDate) return
     const fetchChallenges = async () => {
       setLoadingChallenges(true)
       try {
-        const res = await api.get('/challenges', { params: { date } })
+        const res = await api.get('/challenges', { params: { date: selectedDate } })
         setChallenges(res.data.data.challenges || [])
       } catch (err) {
-        console.error('Failed to fetch challenges for date:', date, err)
+        console.error('Failed to fetch challenges for date:', selectedDate, err)
       } finally {
         setLoadingChallenges(false)
       }
     }
     fetchChallenges()
-  }, [date])
+  }, [selectedDate])
 
   const filtered = challenges.filter(c => filter === 'All' || c.difficulty === filter)
   const solved = challenges.filter(c => c.status === 'accepted').length
+
+  // Date Navigation indexes
+  const currentIdx = dates.indexOf(selectedDate)
+  const canGoPrev = currentIdx !== -1 && currentIdx < dates.length - 1
+  const canGoNext = currentIdx > 0
+
+  const handlePrevDate = () => {
+    if (canGoPrev) {
+      setSelectedDate(dates[currentIdx + 1])
+    }
+  }
+
+  const handleNextDate = () => {
+    if (canGoNext) {
+      setSelectedDate(dates[currentIdx - 1])
+    }
+  }
+
+  // Calendar Helpers
+  const getDaysInMonth = (month: number, year: number) => {
+    return new Date(year, month + 1, 0).getDate()
+  }
+
+  const getFirstDayOfMonth = (month: number, year: number) => {
+    return new Date(year, month, 1).getDay()
+  }
+
+  const daysInMonth = getDaysInMonth(calMonth, calYear)
+  const firstDay = getFirstDayOfMonth(calMonth, calYear)
+  
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ]
+
+  const nextMonth = () => {
+    if (calMonth === 11) {
+      setCalMonth(0)
+      setCalYear(y => y + 1)
+    } else {
+      setCalMonth(m => m + 1)
+    }
+  }
+
+  const prevMonth = () => {
+    if (calMonth === 0) {
+      setCalMonth(11)
+      setCalYear(y => y - 1)
+    } else {
+      setCalMonth(m => m - 1)
+    }
+  }
+
+  const handleSelectDay = (day: number) => {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    setSelectedDate(dateStr)
+    setShowCalendar(false)
+  }
+
+  const daysGrid = []
+  for (let i = 0; i < firstDay; i++) {
+    daysGrid.push(<div key={`empty-${i}`} className="w-8 h-8" />)
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    const isSelected = selectedDate === dateStr
+    const hasChallenges = dates.includes(dateStr)
+    const isToday = new Date().toISOString().split('T')[0] === dateStr
+
+    daysGrid.push(
+      <button
+        type="button"
+        key={`day-${day}`}
+        onClick={() => handleSelectDay(day)}
+        className={`w-8 h-8 rounded-lg text-xs font-semibold flex flex-col items-center justify-center relative transition-all cursor-pointer ${
+          isSelected
+            ? 'bg-primary text-primary-foreground font-bold'
+            : isToday
+            ? 'border border-primary/50 text-foreground hover:bg-muted'
+            : 'text-foreground hover:bg-muted'
+        }`}
+      >
+        <span>{day}</span>
+        {hasChallenges && !isSelected && (
+          <span className="w-1.5 h-1.5 bg-primary rounded-full absolute bottom-1" />
+        )}
+      </button>
+    )
+  }
 
   if (loadingDates) {
     return (
@@ -94,21 +202,78 @@ export function ChallengesPage() {
         <div>
           <h1 className="text-foreground" style={{ fontSize: '1.4rem', fontWeight: 700 }}>Daily Challenges</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            {solved}/{challenges.length} solved for {fmt(date)}
+            {solved}/{challenges.length} solved for {fmt(selectedDate)}
           </p>
         </div>
 
         {/* Date nav */}
         <div className="flex items-center gap-2">
-          <button disabled={dateIdx === dates.length - 1} onClick={() => setDateIdx(i => i + 1)}
-            className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-all text-foreground">
+          <button
+            type="button"
+            disabled={!canGoPrev}
+            onClick={handlePrevDate}
+            className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-all text-foreground cursor-pointer"
+          >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <div className="px-4 py-2 border border-border rounded-lg text-sm text-foreground bg-card font-medium min-w-[160px] text-center">
-            {fmt(date)}
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowCalendar(!showCalendar)}
+              className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm text-foreground bg-card hover:bg-muted font-medium min-w-[160px] justify-center transition-all cursor-pointer select-none"
+            >
+              <Calendar className="w-4 h-4 text-muted-foreground" />
+              {fmt(selectedDate)}
+            </button>
+
+            {showCalendar && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowCalendar(false)} />
+                <div className="absolute right-1/2 translate-x-1/2 mt-2 p-4 bg-popover border border-border rounded-xl shadow-xl z-50 min-w-[280px]">
+                  {/* Calendar Header */}
+                  <div className="flex items-center justify-between mb-3">
+                    <button
+                      type="button"
+                      onClick={prevMonth}
+                      className="p-1.5 rounded-lg hover:bg-muted text-foreground transition-all cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-xs font-bold text-foreground">
+                      {monthNames[calMonth]} {calYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={nextMonth}
+                      className="p-1.5 rounded-lg hover:bg-muted text-foreground transition-all cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Days of week */}
+                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-muted-foreground mb-1">
+                    {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
+                      <div key={d} className="w-8 py-1">{d}</div>
+                    ))}
+                  </div>
+
+                  {/* Days grid */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {daysGrid}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-          <button disabled={dateIdx === 0} onClick={() => setDateIdx(i => i - 1)}
-            className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-all text-foreground">
+
+          <button
+            type="button"
+            disabled={!canGoNext}
+            onClick={handleNextDate}
+            className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-all text-foreground cursor-pointer"
+          >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
