@@ -1,36 +1,37 @@
 FROM node:22-slim
 
-# Install OpenJDK 17 JDK (headless) and build-essential for clean environments
+# Install OpenJDK 17 JDK (headless) and clean up caches to keep size minimal
 RUN mkdir -p /usr/share/man/man1 && \
     apt-get update && \
     apt-get install -y --no-install-recommends openjdk-17-jdk-headless curl ca-certificates && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Verify installations
-RUN node -v && npm -v && java -version && javac -version
-
+# Set up app directory
 WORKDIR /usr/src/app
 
-# Copy dependency configs
-COPY package*.json ./
+# Ensure logs, uploads, avatars and java_tmp exist with correct permissions for node user
+RUN mkdir -p uploads/java_tmp uploads/avatars logs && \
+    chown -R node:node /usr/src/app
 
-# Install production dependencies
+# Copy package files first for caching
+COPY --chown=node:node package*.json ./
+
+# Switch to non-root node user
+USER node
+
+# Install production dependencies only
 RUN npm ci --only=production
 
-# Copy application files
-COPY . .
+# Copy rest of application code and set ownership
+COPY --chown=node:node . .
 
-# Ensure upload and temp directories exist
-RUN mkdir -p uploads/java_tmp uploads/avatars logs && \
-    chmod -R 777 uploads/java_tmp uploads/avatars logs
+# Expose port
+EXPOSE 5000
 
 # Set production environment variables
 ENV NODE_ENV=production
 ENV PORT=5000
 
-# Expose port
-EXPOSE 5000
-
-# Start command
+# Start application
 CMD ["node", "server.js"]

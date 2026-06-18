@@ -16,23 +16,24 @@ async function uploadAvatar(userId, filePath, mimetype) {
   const ext    = path.extname(filePath);
   const key    = `avatars/${userId}${ext}`;
 
-  const fileBuffer = fs.readFileSync(filePath);
+  try {
+    const fileBuffer = fs.readFileSync(filePath);
 
-  const { error } = await supabase.storage
-    .from(bucket)
-    .upload(key, fileBuffer, {
-      contentType: mimetype,
-      upsert: true,
-    });
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(key, fileBuffer, {
+        contentType: mimetype,
+        upsert: true,
+      });
 
-  if (error) throw new Error(`Storage upload failed: ${error.message}`);
+    if (error) throw new Error(`Storage upload failed: ${error.message}`);
 
-  const { data } = supabase.storage.from(bucket).getPublicUrl(key);
-
-  // Cleanup local temp file
-  try { fs.unlinkSync(filePath); } catch (_) {}
-
-  return data.publicUrl;
+    const { data } = supabase.storage.from(bucket).getPublicUrl(key);
+    return data.publicUrl;
+  } finally {
+    // Cleanup local temp file under all circumstances
+    try { fs.unlinkSync(filePath); } catch (_) {}
+  }
 }
 
 /**

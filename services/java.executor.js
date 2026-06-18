@@ -54,9 +54,14 @@ ${trimmed.split('\n').map(l => '    ' + l).join('\n')}
  * Compiles the user code and a test runner/wrapper code in a single command.
  */
 async function compileJava({ code, className = 'Solution', wrapperCode }) {
+  const sanitizedClassName = className.replace(/[^a-zA-Z0-9_]/g, '');
   const jobId  = uuidv4();
-  const jobDir  = path.resolve(JAVA_TEMP_DIR, jobId);
-  const srcFile = path.join(jobDir, `${className}.java`);
+  const resolvedJavaTemp = path.resolve(JAVA_TEMP_DIR);
+  const jobDir  = path.resolve(resolvedJavaTemp, jobId);
+  if (!jobDir.startsWith(resolvedJavaTemp)) {
+    throw new Error('Invalid job directory path');
+  }
+  const srcFile = path.join(jobDir, `${sanitizedClassName}.java`);
   const wrapperFile = path.join(jobDir, 'SolutionWrapper.java');
 
   try {
@@ -64,7 +69,7 @@ async function compileJava({ code, className = 'Solution', wrapperCode }) {
     fs.mkdirSync(jobDir, { recursive: true });
 
     // 2. Write source files
-    const wrappedCode = wrapJavaCode(code, className);
+    const wrappedCode = wrapJavaCode(code, sanitizedClassName);
     fs.writeFileSync(srcFile, wrappedCode, 'utf8');
     fs.writeFileSync(wrapperFile, wrapperCode, 'utf8');
 
@@ -73,6 +78,7 @@ async function compileJava({ code, className = 'Solution', wrapperCode }) {
       await execFileAsync('javac', ['-cp', jobDir, srcFile, wrapperFile], {
         timeout: COMPILE_TIMEOUT_MS,
         cwd: jobDir,
+        env: { PATH: process.env.PATH },
       });
       return { jobDir, success: true };
     } catch (compileErr) {
@@ -112,6 +118,7 @@ function runJava({ jobDir, testCaseIndex, timeLimit = 2, memoryLimit = MEMORY_LI
     ], {
       cwd: jobDir,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH },
     });
 
     let stdout = '';
@@ -170,7 +177,11 @@ function cleanupJob(jobDir) {
  */
 async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMORY_LIMIT_MB }) {
   const jobId  = uuidv4();
-  const jobDir  = path.resolve(JAVA_TEMP_DIR, jobId);
+  const resolvedJavaTemp = path.resolve(JAVA_TEMP_DIR);
+  const jobDir  = path.resolve(resolvedJavaTemp, jobId);
+  if (!jobDir.startsWith(resolvedJavaTemp)) {
+    throw new Error('Invalid job directory path');
+  }
   const srcFile = path.join(jobDir, 'Solution.java');
 
   let verdict    = 'Runtime Error';
@@ -191,6 +202,7 @@ async function executeJava({ code, stdin = '', timeLimit = 2, memoryLimit = MEMO
       await execFileAsync('javac', ['-cp', jobDir, srcFile], {
         timeout: COMPILE_TIMEOUT_MS,
         cwd: jobDir,
+        env: { PATH: process.env.PATH },
       });
     } catch (compileErr) {
       return {
@@ -242,6 +254,7 @@ function runWithStdin(jobDir, stdin, timeoutMs, memoryMB) {
     ], {
       cwd: jobDir,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH },
     });
 
     let stdout = '';

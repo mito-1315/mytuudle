@@ -7,13 +7,15 @@ const {
   listProblems, getProblem, createProblem, updateProblem,
   deleteProblem, publishProblem, archiveProblem,
 } = require('../../controllers/admin/admin.problems.controller');
+const { uuidParamValidation, createProblemValidation, updateProblemValidation } = require('../../validations/admin.validation');
+const { validate } = require('../../middleware/validate.middleware');
 
 router.get('/',               protectAdmin, listProblems);
-router.post('/',              protectAdmin, createProblem);
-router.get('/:id',            protectAdmin, getProblem);
-router.patch('/:id',          protectAdmin, updateProblem);
-router.delete('/:id',         protectAdmin, deleteProblem);
-router.patch('/:id/publish',  protectAdmin, publishProblem);
-router.patch('/:id/archive',  protectAdmin, archiveProblem);
+router.post('/',              protectAdmin, createProblemValidation, validate, createProblem);
+router.get('/:id',            protectAdmin, uuidParamValidation('id'), validate, getProblem);
+router.patch('/:id',          protectAdmin, updateProblemValidation, validate, updateProblem);
+router.delete('/:id',         protectAdmin, uuidParamValidation('id'), validate, deleteProblem);
+router.patch('/:id/publish',  protectAdmin, uuidParamValidation('id'), validate, publishProblem);
+router.patch('/:id/archive',  protectAdmin, uuidParamValidation('id'), validate, archiveProblem);
 
 module.exports = router;

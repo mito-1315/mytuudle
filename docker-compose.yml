@@ -3,13 +3,13 @@ version: '3.8'
 services:
   backend:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
     container_name: mytuudle-backend
     ports:
       - "6725:5000" # Map local API port to container backend port
     volumes:
-      - ./backend:/usr/src/app
+      - .:/usr/src/app
       - /usr/src/app/node_modules
       - /usr/src/app/uploads/java_tmp
     environment:

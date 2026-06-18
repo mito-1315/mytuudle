@@ -1,7 +1,7 @@
 node_modules
 npm-debug.log
 .env
-.env.local
+.env.*
 .git
 .gitignore
 logs/
@@ -13,3 +13,7 @@ docker-compose.yml
 README.md
 tests/
 jest.config.js
+frontend/
+.vscode/
+.idea/
+.npm/
