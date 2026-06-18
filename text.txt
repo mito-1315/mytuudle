@@ -1,0 +1,732 @@
+# MyTuudle — Java Coding Platform: Full Implementation Plan
+
+## Background
+
+A complete analysis of the existing frontend has been performed. The frontend is a React + TypeScript + Vite app with TailwindCSS v4, using `react-router` v7 (hash-based routing), `recharts` for analytics, `react-resizable-panels` for the code editor layout, and a full shadcn/ui component library. All data is currently hardcoded mock data. The backend directory is completely empty.
+
+---
+
+## Frontend Analysis Summary
+
+### Pages & Routes
+| Route | Component | Data Required |
+|-------|-----------|---------------|
+| `/` | `LoginPage` | POST /api/auth/login |
+| `/register` | `RegisterPage` | POST /api/auth/register |
+| `/superUserAdmin` | `AdminLoginPage` | POST /api/superUserAdmin/login |
+| `/home` | `HomePage` | GET /api/home/daily (concept + challenges + progress) |
+| `/study-material` | `StudyMaterialPage` | GET /api/study-materials (by date) |
+| `/challenges` | `ChallengesPage` | GET /api/challenges (by date, paginated) |
+| `/question/:id` | `QuestionPage` | GET /api/problems/:id, POST /api/submissions/run, POST /api/submissions/submit |
+| `/profile` | `ProfilePage` | GET /api/users/me |
+| `/edit-profile` | `EditProfilePage` | PATCH /api/users/me, POST /api/users/me/avatar |
+| `/analysis` | `AnalysisPage` | GET /api/analytics/me?range=... |
+| `/admin/*` | `AdminPanel` | GET/POST/PATCH/DELETE /api/superUserAdmin/* |
+
+### Key UI Observations
+- **Language selector dropdowns** exist in `QuestionPage` (Python, Java, C++, C, JavaScript) and `EditProfilePage` (Python, Java, C, C++, JavaScript) — must be reduced to **Java only** per requirements
+- **Code editor** is a plain textarea — no Monaco/CodeMirror; works fine with Java-only
+- **ProblemForm** has a multi-language `allowedLangs` field and tab-based `starterCode` per language — reduce to Java only
+- **StudyMaterialPage** has "My Links" feature (user-saved custom links per topic) that needs persistent storage
+- **ChallengesPage** navigates by date (paginated daily)
+- **AnalysisPage** has range selector (Today / Last 7 Days / Last 30 Days / Last 3 Months) + activity heatmap
+- **AdminPanel** has 7 sections: Overview, User Management, Problem Management, Study Materials, Daily Scheduler, Platform Analytics, Notifications
+- **UserDetailView** inside AdminPanel has 3 tabs: Analytics, Challenge History, Code Submissions — deep admin user inspection
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **Java-only scope**: The frontend currently has language selection in `QuestionPage` (language dropdown) and `EditProfilePage` (preferred language buttons). These will be removed/replaced with Java-only. The `ProblemForm` starter code tabs will be reduced to Java only. The `preferredLang` field on user profile will be removed or set to a fixed "Java" value. **Please confirm this is acceptable.**
+
+> [!IMPORTANT]
+> **Java Execution Engine**: Running Java code requires `javac` and `java` to be installed on the server. The plan uses a **sandboxed child process** approach (no Docker initially, extensible later). This means the server machine must have JDK 17+ installed. **Please confirm the deployment environment has Java available, or let me know if you want Docker-based execution from the start.**
+
+> [!WARNING]
+> **Supabase credentials**: The `.env` file will need your actual Supabase project URL, anon key, and service role key. These will be left as placeholders in `.env.example`. You must fill in `.env` before the backend will run.
+
+> [!WARNING]
+> **Database migrations**: SQL migration scripts will be created, but they must be run manually in your Supabase SQL editor. I'll generate a single `schema.sql` file with all tables, indexes, RLS policies, and seed data.
+
+---
+
+## Proposed Changes
+
+### Phase 1 — Backend Architecture
+
+---
+
+#### [NEW] `backend/package.json`
+Core dependencies: `express`, `@supabase/supabase-js`, `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `express-validator`, `xss-clean`, `hpp`, `morgan`, `winston`, `multer`, `uuid`, `dotenv`, `cookie-parser`, `compression`.
+
+Dev: `nodemon`, `jest`, `supertest`.
+
+---
+
+#### [NEW] `backend/.env.example`
+```
+# Server
+NODE_ENV=development
+PORT=5000
+FRONTEND_URL=http://localhost:5173
+ADMIN_URL=http://localhost:5173/#/superUserAdmin
+
+# JWT
+JWT_SECRET=
+JWT_REFRESH_SECRET=
+JWT_ACCESS_EXPIRES=15m
+JWT_REFRESH_EXPIRES=7d
+
+# Supabase
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Storage
+PROFILE_PICTURES_BUCKET=profile-pictures
+STUDY_MATERIALS_BUCKET=study-materials
+
+# Rate Limiting
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=100
+AUTH_RATE_LIMIT_MAX=10
+
+# Java Execution
+JAVA_EXEC_TIMEOUT_MS=5000
+JAVA_MEMORY_LIMIT_MB=256
+JAVA_TEMP_DIR=./uploads/java_tmp
+```
+
+---
+
+#### [NEW] `backend/app.js`
+Express app configuration with all middleware (Helmet, CORS, rate limiting, body parsing, morgan logging, error handling).
+
+#### [NEW] `backend/server.js`
+HTTP server entry point.
+
+---
+
+### Phase 2 — Database (Supabase SQL)
+
+#### [NEW] `backend/database/schema.sql`
+
+**Tables to create:**
+
+```sql
+-- 1. users
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  username TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  register_number TEXT UNIQUE NOT NULL,
+  college TEXT NOT NULL,
+  department TEXT NOT NULL,
+  year INTEGER CHECK (year BETWEEN 1 AND 4),
+  section TEXT,
+  bio TEXT,
+  pfp_link TEXT,
+  role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+  status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'banned')),
+  email_verified BOOLEAN DEFAULT false,
+  streak INTEGER DEFAULT 0,
+  longest_streak INTEGER DEFAULT 0,
+  xp INTEGER DEFAULT 0,
+  problems_solved INTEGER DEFAULT 0,
+  total_submissions INTEGER DEFAULT 0,
+  acceptance_rate DECIMAL(5,2) DEFAULT 0,
+  rating INTEGER DEFAULT 1200,
+  last_active_date DATE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. admin_users  
+CREATE TABLE admin_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT DEFAULT 'admin',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. topics
+CREATE TABLE topics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 4. problems
+CREATE TABLE problems (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  difficulty TEXT CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+  statement TEXT NOT NULL,
+  input_format TEXT,
+  output_format TEXT,
+  constraints JSONB DEFAULT '[]',
+  sample_cases JSONB DEFAULT '[]',
+  hints JSONB DEFAULT '[]',
+  editorial TEXT,
+  starter_code TEXT,  -- Java only
+  time_limit INTEGER DEFAULT 2,   -- seconds
+  memory_limit INTEGER DEFAULT 256, -- MB
+  max_output_size INTEGER DEFAULT 64, -- KB
+  ignore_trailing_spaces BOOLEAN DEFAULT true,
+  ignore_empty_lines BOOLEAN DEFAULT false,
+  case_sensitive BOOLEAN DEFAULT true,
+  visibility TEXT DEFAULT 'draft' CHECK (visibility IN ('draft', 'published', 'archived')),
+  estimated_time INTEGER,
+  tags JSONB DEFAULT '[]',
+  created_by UUID REFERENCES admin_users(id),
+  total_submissions INTEGER DEFAULT 0,
+  total_accepted INTEGER DEFAULT 0,
+  acceptance_rate DECIMAL(5,2) DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 5. problem_topics (junction)
+CREATE TABLE problem_topics (
+  problem_id UUID REFERENCES problems(id) ON DELETE CASCADE,
+  topic_id UUID REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (problem_id, topic_id)
+);
+
+-- 6. test_cases (hidden)
+CREATE TABLE test_cases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  problem_id UUID REFERENCES problems(id) ON DELETE CASCADE,
+  input TEXT NOT NULL,
+  expected_output TEXT NOT NULL,
+  weight INTEGER DEFAULT 10,
+  case_type TEXT DEFAULT 'Normal' CHECK (case_type IN ('Normal', 'Edge', 'Boundary', 'Stress')),
+  is_sample BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 7. study_materials
+CREATE TABLE study_materials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  difficulty TEXT CHECK (difficulty IN ('Beginner', 'Intermediate', 'Advanced')),
+  description TEXT,
+  code_example TEXT,  -- Java code
+  key_takeaways JSONB DEFAULT '[]',
+  common_mistakes JSONB DEFAULT '[]',
+  important_notes TEXT,
+  reference_links JSONB DEFAULT '[]',
+  read_time INTEGER,  -- minutes
+  status TEXT DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+  scheduled_date DATE,
+  created_by UUID REFERENCES admin_users(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 8. user_study_links (user's custom saved links per material)
+CREATE TABLE user_study_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  study_material_id UUID REFERENCES study_materials(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  url TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 9. daily_assignments
+CREATE TABLE daily_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  assigned_date DATE UNIQUE NOT NULL,
+  study_material_id UUID REFERENCES study_materials(id),
+  created_by UUID REFERENCES admin_users(id),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 10. daily_challenges
+CREATE TABLE daily_challenges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  assigned_date DATE NOT NULL,
+  problem_id UUID REFERENCES problems(id),
+  order_index INTEGER DEFAULT 0,
+  created_by UUID REFERENCES admin_users(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(assigned_date, problem_id)
+);
+
+-- 11. submissions
+CREATE TABLE submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  problem_id UUID REFERENCES problems(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  language TEXT DEFAULT 'Java',
+  verdict TEXT CHECK (verdict IN ('Accepted', 'Wrong Answer', 'Compilation Error', 'Runtime Error', 'Time Limit Exceeded', 'Memory Limit Exceeded', 'Pending')),
+  runtime_ms INTEGER,
+  memory_kb INTEGER,
+  test_results JSONB DEFAULT '[]',
+  is_run BOOLEAN DEFAULT false,  -- true = run (not submit), false = submit
+  submitted_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 12. user_problem_status
+CREATE TABLE user_problem_status (
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  problem_id UUID REFERENCES problems(id) ON DELETE CASCADE,
+  status TEXT DEFAULT 'not_started' CHECK (status IN ('not_started', 'attempted', 'accepted')),
+  attempts INTEGER DEFAULT 0,
+  best_runtime_ms INTEGER,
+  best_memory_kb INTEGER,
+  first_accepted_at TIMESTAMPTZ,
+  last_attempted_at TIMESTAMPTZ,
+  PRIMARY KEY (user_id, problem_id)
+);
+
+-- 13. activity_logs
+CREATE TABLE activity_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  action TEXT NOT NULL,
+  metadata JSONB DEFAULT '{}',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 14. sessions
+CREATE TABLE sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 15. refresh_tokens
+CREATE TABLE refresh_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID,
+  admin_id UUID,
+  token_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  is_revoked BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 16. password_reset_tokens
+CREATE TABLE password_reset_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX idx_submissions_user ON submissions(user_id);
+CREATE INDEX idx_submissions_problem ON submissions(problem_id);
+CREATE INDEX idx_daily_challenges_date ON daily_challenges(assigned_date);
+CREATE INDEX idx_daily_assignments_date ON daily_assignments(assigned_date);
+CREATE INDEX idx_study_materials_date ON study_materials(scheduled_date);
+CREATE INDEX idx_activity_logs_user ON activity_logs(user_id, created_at DESC);
+```
+
+---
+
+### Phase 3 — Backend Implementation
+
+**File structure:**
+
+```
+backend/
+├── config/
+│   ├── supabase.js         — Supabase client (service role)
+│   ├── jwt.js              — JWT helpers
+│   └── constants.js        — App-wide constants
+├── controllers/
+│   ├── auth.controller.js
+│   ├── user.controller.js
+│   ├── problem.controller.js
+│   ├── submission.controller.js
+│   ├── studyMaterial.controller.js
+│   ├── challenge.controller.js
+│   ├── analytics.controller.js
+│   ├── home.controller.js
+│   └── admin/
+│       ├── admin.auth.controller.js
+│       ├── admin.users.controller.js
+│       ├── admin.problems.controller.js
+│       ├── admin.materials.controller.js
+│       ├── admin.scheduler.controller.js
+│       ├── admin.analytics.controller.js
+│       └── admin.notifications.controller.js
+├── middleware/
+│   ├── auth.middleware.js      — verifyToken
+│   ├── admin.middleware.js     — verifyAdminToken
+│   ├── rateLimit.middleware.js
+│   ├── validate.middleware.js
+│   ├── upload.middleware.js    — multer
+│   └── error.middleware.js
+├── routes/
+│   ├── auth.routes.js
+│   ├── user.routes.js
+│   ├── problem.routes.js
+│   ├── submission.routes.js
+│   ├── studyMaterial.routes.js
+│   ├── challenge.routes.js
+│   ├── analytics.routes.js
+│   ├── home.routes.js
+│   └── admin/
+│       ├── admin.auth.routes.js
+│       ├── admin.users.routes.js
+│       ├── admin.problems.routes.js
+│       ├── admin.materials.routes.js
+│       ├── admin.scheduler.routes.js
+│       ├── admin.analytics.routes.js
+│       └── admin.notifications.routes.js
+├── services/
+│   ├── auth.service.js
+│   ├── user.service.js
+│   ├── storage.service.js      — Supabase storage
+│   ├── java.executor.js        — Java compile + run engine
+│   ├── judge.service.js        — Compare output against test cases
+│   ├── streak.service.js
+│   └── analytics.service.js
+├── models/
+│   └── (Supabase query helpers per table)
+├── validations/
+│   ├── auth.validation.js
+│   ├── user.validation.js
+│   ├── problem.validation.js
+│   └── submission.validation.js
+├── utils/
+│   ├── response.js         — Standardized JSON response
+│   ├── logger.js           — Winston logger
+│   ├── hash.js             — bcrypt helpers
+│   └── sanitize.js
+├── constants/
+│   └── verdicts.js
+├── scripts/
+│   └── seed-admin.js       — Create first admin user
+├── uploads/
+│   └── java_tmp/           — Temp dir for Java execution
+├── logs/
+├── app.js
+├── server.js
+├── package.json
+├── .env
+└── .env.example
+```
+
+---
+
+### Phase 4 — API Endpoints
+
+#### Authentication (`/api/auth/*`)
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/auth/register` | User registration (2-step form data) |
+| POST | `/api/auth/login` | User login (email or username) |
+| POST | `/api/auth/logout` | Invalidate refresh token |
+| POST | `/api/auth/refresh` | Get new access token from refresh token |
+| POST | `/api/auth/forgot-password` | Send reset email |
+| POST | `/api/auth/reset-password` | Reset with token |
+
+#### User (`/api/users/*`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/users/me` | Get current user profile |
+| PATCH | `/api/users/me` | Update profile (firstName, lastName, bio, year, section) |
+| POST | `/api/users/me/avatar` | Upload profile picture to Supabase |
+| DELETE | `/api/users/me/avatar` | Remove profile picture |
+| PATCH | `/api/users/me/password` | Change password |
+
+#### Home (`/api/home`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/home/daily` | Today's concept + today's challenges + streak + progress |
+
+#### Study Materials (`/api/study-materials`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/study-materials` | List all (with scheduled dates for calendar) |
+| GET | `/api/study-materials/date/:date` | Get material for specific date |
+| POST | `/api/study-materials/:id/links` | Add user's custom link |
+| DELETE | `/api/study-materials/:id/links/:linkId` | Remove user's custom link |
+
+#### Challenges (`/api/challenges`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/challenges?date=YYYY-MM-DD` | Get daily challenges for date |
+| GET | `/api/challenges/dates` | Get available dates (for calendar) |
+
+#### Problems (`/api/problems`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/problems/:id` | Get problem by ID with sample cases |
+| GET | `/api/problems` | List problems (with filter, search, pagination) |
+
+#### Submissions (`/api/submissions`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/submissions/run` | Run code against sample/custom input (Java only) |
+| POST | `/api/submissions/submit` | Submit code against all hidden test cases |
+| GET | `/api/submissions/history/:problemId` | Get user's submissions for a problem |
+
+#### Analytics (`/api/analytics`) — Protected
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/analytics/me?range=today\|7d\|30d\|3m` | Full analytics for current user |
+| GET | `/api/analytics/me/heatmap` | 52-week activity heatmap |
+| GET | `/api/analytics/me/topics` | Topic mastery data |
+
+#### Admin Auth (`/api/superUserAdmin/`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/superUserAdmin/login` | Admin login (separate from user login) |
+| POST | `/api/superUserAdmin/logout` | Admin logout |
+| POST | `/api/superUserAdmin/refresh` | Admin token refresh |
+
+#### Admin Users (`/api/superUserAdmin/users`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/superUserAdmin/users` | List users (search, filter, pagination) |
+| GET | `/api/superUserAdmin/users/:id` | Get user detail |
+| PATCH | `/api/superUserAdmin/users/:id/status` | Activate/deactivate user |
+| DELETE | `/api/superUserAdmin/users/:id` | Delete user |
+| POST | `/api/superUserAdmin/users/:id/reset-password` | Admin resets user password |
+| GET | `/api/superUserAdmin/users/:id/analytics` | User analytics |
+| GET | `/api/superUserAdmin/users/:id/history` | Challenge history |
+| GET | `/api/superUserAdmin/users/:id/submissions` | Code submissions |
+
+#### Admin Problems (`/api/superUserAdmin/problems`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/superUserAdmin/problems` | List all problems |
+| POST | `/api/superUserAdmin/problems` | Create problem |
+| GET | `/api/superUserAdmin/problems/:id` | Get problem (full data) |
+| PATCH | `/api/superUserAdmin/problems/:id` | Update problem |
+| DELETE | `/api/superUserAdmin/problems/:id` | Delete problem |
+| PATCH | `/api/superUserAdmin/problems/:id/publish` | Publish |
+| PATCH | `/api/superUserAdmin/problems/:id/archive` | Archive |
+
+#### Admin Study Materials (`/api/superUserAdmin/study-materials`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/superUserAdmin/study-materials` | List all materials |
+| POST | `/api/superUserAdmin/study-materials` | Create |
+| PATCH | `/api/superUserAdmin/study-materials/:id` | Update |
+| DELETE | `/api/superUserAdmin/study-materials/:id` | Delete |
+| PATCH | `/api/superUserAdmin/study-materials/:id/publish` | Publish |
+| PATCH | `/api/superUserAdmin/study-materials/:id/schedule` | Schedule date |
+
+#### Admin Scheduler (`/api/superUserAdmin/scheduler`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/superUserAdmin/scheduler/today` | Get today's assignments |
+| POST | `/api/superUserAdmin/scheduler/concept` | Set today's concept |
+| POST | `/api/superUserAdmin/scheduler/challenges` | Set today's challenges |
+| POST | `/api/superUserAdmin/scheduler/schedule` | Future schedule item |
+| GET | `/api/superUserAdmin/scheduler/calendar` | Get month calendar data |
+
+#### Admin Analytics (`/api/superUserAdmin/analytics`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/superUserAdmin/analytics/overview` | Dashboard summary |
+| GET | `/api/superUserAdmin/analytics/dau` | Daily active users |
+| GET | `/api/superUserAdmin/analytics/growth` | User growth |
+| GET | `/api/superUserAdmin/analytics/problems` | Problem stats |
+| GET | `/api/superUserAdmin/analytics/submissions` | Submission stats |
+
+#### Admin Notifications (`/api/superUserAdmin/notifications`) — Admin only
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/superUserAdmin/notifications/send` | Send notification |
+
+---
+
+### Phase 5 — Java Execution Engine
+
+#### [NEW] `backend/services/java.executor.js`
+
+```
+Flow:
+1. Receive Java source code + input + timeLimit + memoryLimit
+2. Generate unique job ID (UUID)
+3. Create temp directory: uploads/java_tmp/{jobId}/
+4. Write Solution.java (wrap user code in class if needed)
+5. Compile: javac -cp . Solution.java (timeout: 10s)
+   → If compile error: return { verdict: 'Compilation Error', stderr }
+6. Run: java -Xmx{memoryLimit}m -cp . Solution (timeout: timeLimit ms)
+   → Pipe stdin (test input)
+   → Capture stdout + stderr + exit code
+   → Track execution time
+7. Compare stdout vs expected output
+   → Apply ignoreTrailingSpaces, ignoreEmptyLines, caseSensitive settings
+   → Return verdict
+8. Cleanup temp directory
+```
+
+#### [NEW] `backend/services/judge.service.js`
+- Runs against all hidden test cases sequentially
+- Aggregates results: `{ verdict, passedCases, totalCases, testResults[] }`
+- Returns first failing verdict (WA > RE > TLE > MLE)
+- Updates `submissions` table and `user_problem_status`
+- Updates user stats (streak, problems_solved, acceptance_rate)
+
+---
+
+### Phase 6 — Security Implementation
+
+| Layer | Implementation |
+|-------|----------------|
+| Helmet | Secure HTTP headers |
+| CORS | Whitelist `FRONTEND_URL` only |
+| Rate Limiting | 100 req/15min global; 10 req/15min on auth routes |
+| Input Validation | `express-validator` on all POST/PATCH routes |
+| XSS Protection | `xss-clean` middleware + manual sanitization |
+| HPP | `hpp` middleware (HTTP Parameter Pollution) |
+| SQL Injection | Supabase parameterized queries only |
+| JWT | Access token (15min) + Refresh token (7 days) |
+| Password | bcrypt with salt rounds 12 |
+| Cookies | HttpOnly, SameSite=Strict, Secure in production |
+| Env Secrets | Never logged, never in responses |
+| Error Handling | Generic messages in production, full details in dev |
+
+---
+
+### Phase 7 — Frontend Integration
+
+After backend is built, the following frontend files will be modified:
+
+#### [MODIFY] `frontend/src/app/App.tsx`
+- Add `axios` instance with interceptors
+- Replace `MOCK_USER` / `MOCK_ADMIN` with real API calls
+- Add `AuthContext` that calls `/api/auth/login` and persists JWT
+- Add automatic token refresh logic
+- Add protected route guards that check token validity
+
+#### [MODIFY] `frontend/src/app/components/LoginPage.tsx`
+- Replace mock login with real `POST /api/auth/login`
+- Handle loading, error states from API response
+
+#### [MODIFY] `frontend/src/app/components/AdminLoginPage.tsx`
+- Replace mock admin login with `POST /api/superUserAdmin/login`
+
+#### [MODIFY] `frontend/src/app/components/RegisterPage.tsx`
+- Replace mock submit with `POST /api/auth/register`
+
+#### [MODIFY] `frontend/src/app/components/HomePage.tsx`
+- Replace `CHALLENGES` const with `GET /api/home/daily`
+- Show real streak, today's concept, today's challenges
+
+#### [MODIFY] `frontend/src/app/components/ChallengesPage.tsx`
+- Replace `ALL_CHALLENGES` const with `GET /api/challenges?date=...`
+- Replace `DATES` with `GET /api/challenges/dates`
+
+#### [MODIFY] `frontend/src/app/components/StudyMaterialPage.tsx`
+- Replace `TOPICS` const with `GET /api/study-materials`
+- Replace custom links state with API calls
+
+#### [MODIFY] `frontend/src/app/components/QuestionPage.tsx`
+- **Remove language selector** — Java only
+- Replace `QUESTIONS` const with `GET /api/problems/:id`
+- Replace `run()` with `POST /api/submissions/run`
+- Replace `submit()` with `POST /api/submissions/submit`
+- Replace `HISTORY` with `GET /api/submissions/history/:problemId`
+- **Remove multi-language `CODE_TEMPLATES`** — Java template only
+
+#### [MODIFY] `frontend/src/app/components/ProfilePage.tsx`
+- Replace mock user with `GET /api/users/me`
+
+#### [MODIFY] `frontend/src/app/components/EditProfilePage.tsx`
+- **Remove multi-language buttons** — Java only (or remove entirely)
+- Replace save with `PATCH /api/users/me`
+- Connect camera button with `POST /api/users/me/avatar`
+
+#### [MODIFY] `frontend/src/app/components/AnalysisPage.tsx`
+- Replace all mock data with `GET /api/analytics/me?range=...`
+- Replace heatmap with `GET /api/analytics/me/heatmap`
+
+#### [MODIFY] `frontend/src/app/components/AdminPanel.tsx`
+- Replace `MOCK_USERS` with `GET /api/superUserAdmin/users`
+- Replace `MOCK_PROBLEMS` with `GET /api/superUserAdmin/problems`
+- Replace `CHALLENGE_HISTORY` with `GET /api/superUserAdmin/users/:id/history`
+- Replace `SUBMISSIONS` with `GET /api/superUserAdmin/users/:id/submissions`
+- Replace analytics mock data with `GET /api/superUserAdmin/analytics/*`
+- Connect scheduler with `POST /api/superUserAdmin/scheduler/*`
+- Connect notifications with `POST /api/superUserAdmin/notifications/send`
+
+#### [MODIFY] `frontend/src/app/components/ProblemForm.tsx`
+- **Remove multi-language tabs** — Java only
+- Replace save/publish with `POST/PATCH /api/superUserAdmin/problems`
+
+#### [NEW] `frontend/src/app/services/api.ts`
+- Axios instance with base URL, auth headers, interceptors
+- Auto-refresh on 401
+- Auto-logout on refresh failure
+
+#### [NEW] `frontend/src/app/services/auth.service.ts`
+#### [NEW] `frontend/src/app/services/user.service.ts`
+#### [NEW] `frontend/src/app/services/problem.service.ts`
+#### [NEW] `frontend/src/app/services/submission.service.ts`
+#### [NEW] `frontend/src/app/services/analytics.service.ts`
+#### [NEW] `frontend/src/app/services/admin.service.ts`
+
+---
+
+### Phase 8 — Documentation
+
+#### [NEW] `backend/README.md`
+Complete setup, run, deployment instructions.
+
+#### [NEW] `backend/docs/API.md`
+Full API documentation with request/response examples.
+
+#### [NEW] `backend/database/schema.sql`
+Complete SQL for all tables, indexes, RLS policies.
+
+#### [NEW] `backend/scripts/seed-admin.js`
+Script to create the first admin user.
+
+---
+
+## Verification Plan
+
+### Automated Tests
+```bash
+cd backend && npm test
+# Tests: auth flow, CRUD operations, Java execution, judge
+```
+
+### Manual Verification
+1. Start backend: `npm run dev` in `backend/`
+2. Start frontend: `npm run dev` in `frontend/`
+3. Test user registration → login → study materials → challenges → code submission
+4. Test admin login → user management → problem creation → scheduler
+5. Verify Java execution with accepted, WA, TLE, CE, RE verdicts
+6. Verify analytics page loads real data
+7. Verify heatmap renders correctly
+
+---
+
+## Implementation Order
+
+1. `backend/` scaffolding (package.json, app.js, server.js, .env)
+2. Supabase config + database schema
+3. Auth controllers + routes (user + admin, completely separate)
+4. User CRUD + avatar upload
+5. Study materials + challenges + home APIs
+6. Java executor + judge service
+7. Problems + submissions APIs
+8. Analytics APIs
+9. Admin APIs (all sections)
+10. Frontend: add axios service layer
+11. Frontend: integrate every page (remove all mock data)
+12. Frontend: Java-only changes (remove language selectors)
+13. Documentation

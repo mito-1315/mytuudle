@@ -1,0 +1,206 @@
+================================================================
+  MYTUUDLE — PROBLEM SCRIPT FRAMEWORK (Import Script Format)
+================================================================
+
+OVERVIEW
+--------
+This is the standardized JSON script format used by the MyTuudle
+admin panel's "Import from Script" feature inside Problem Management.
+
+Pasting a valid JSON script into the Import panel and clicking
+"Parse & Fill" will automatically populate ALL input fields in the
+New Problem form — no manual typing required.
+
+HOW IT WORKS
+------------
+1. Admin opens Problem Management → clicks "New Problem"
+2. The "Import from Script" panel appears at the top of the form
+3. Admin pastes a JSON script (following this framework) into the textarea
+4. Admin clicks "Parse & Fill"
+5. All form fields are instantly populated from the JSON data
+6. Admin reviews, makes any edits, then clicks Publish or Save Draft
+
+FILE FORMAT
+-----------
+Format  : JSON (JavaScript Object Notation)
+Extension: .json (or paste raw JSON text directly)
+Encoding : UTF-8
+
+================================================================
+  FULL JSON SCHEMA WITH ALL FIELDS
+================================================================
+
+{
+  // ── §1 Basic Information ─────────────────────────────────
+  "title": "String — The problem title displayed to students",
+  "difficulty": "Easy | Medium | Hard",
+  "visibility": "Draft | Published | Archived",
+  "estimatedTime": "Number (minutes) — e.g. 30",
+  "topics": ["Array of strings from the allowed topics list"],
+  "tags": ["Array of free-form tag strings"],
+
+  // ── §2 Problem Statement ──────────────────────────────────
+  "statement": "String — Full Markdown problem description",
+
+  // ── §3 Input & Output Format ─────────────────────────────
+  "inputFormat": "String — How input is provided line-by-line",
+  "outputFormat": "String — What must be printed to stdout",
+
+  // ── §4 Constraints ────────────────────────────────────────
+  "constraints": [
+    {
+      "variable": "String — e.g. n",
+      "min": "String — e.g. 1",
+      "max": "String — e.g. 10^5",
+      "type": "int | long | float | double | String | char | boolean | int[]"
+    }
+  ],
+
+  // ── §5 Sample Test Cases ──────────────────────────────────
+  "samples": [
+    {
+      "input": "String — raw console input, newlines with \\n",
+      "output": "String — expected console output",
+      "explanation": "String — step-by-step explanation"
+    }
+  ],
+
+  // ── §5.5 Method Signature ─────────────────────────────────
+  "className": "String — Java class name, e.g. Solution",
+  "methodName": "String — Java method name (camelCase)",
+  "returnType": "String — Java return type, e.g. int or int[]",
+  "parameters": [
+    {
+      "name": "String — parameter name",
+      "type": "String — Java parameter type"
+    }
+  ],
+
+  // ── §6 Starter Code ───────────────────────────────────────
+  "starterCode": "String — Full Java class starter code with \\n newlines",
+
+  // ── §7 Hidden Test Cases ──────────────────────────────────
+  "hiddenCases": [
+    {
+      "input": "String — raw console input",
+      "output": "String — expected console output",
+      "weight": "Number 1-100 — scoring weight",
+      "caseType": "Normal | Edge | Boundary | Stress"
+    }
+  ],
+
+  // ── §8 Judge Configuration ────────────────────────────────
+  "timeLimit": "Number (seconds) — e.g. 2",
+  "memoryLimit": "Number (MB) — e.g. 256",
+  "maxOutputSize": "Number (KB) — e.g. 64",
+  "ignoreTrailingSpaces": "Boolean — true or false",
+  "ignoreEmptyLines": "Boolean — true or false",
+  "caseSensitive": "Boolean — true or false"
+}
+
+
+================================================================
+  ALLOWED TOPICS (use exact strings)
+================================================================
+Arrays, Strings, Hashing, Sorting, Binary Search, Linked List,
+Stack, Queue, Trees, BST, Heap, Graph, Dynamic Programming,
+Greedy, Backtracking, Bit Manipulation, Recursion, Sliding Window,
+Two Pointers, Divide & Conquer
+
+
+================================================================
+  CONCRETE EXAMPLE — "Missing Number"
+================================================================
+
+{
+  "title": "Missing Number",
+  "difficulty": "Easy",
+  "visibility": "Published",
+  "estimatedTime": 20,
+  "topics": ["Arrays", "Bit Manipulation"],
+  "tags": ["array", "math", "xor"],
+  "statement": "Given an array `nums` containing `n` distinct numbers in the range `[0, n]`, return the only number in the range that is missing from the array.\n\n**Example 1:**\n```java\nInput: nums = [3,0,1]\nOutput: 2\nExplanation: n = 3, range [0,3], 2 is missing.\n```\n\n**Example 2:**\n```java\nInput: nums = [0,1]\nOutput: 2\nExplanation: n = 2, range [0,2], 2 is missing.\n```",
+  "inputFormat": "First line: integer n\nSecond line: n space-separated integers",
+  "outputFormat": "Print the single missing integer.",
+  "constraints": [
+    { "variable": "n", "min": "1", "max": "10^4", "type": "int" },
+    { "variable": "nums[i]", "min": "0", "max": "n", "type": "int" }
+  ],
+  "samples": [
+    {
+      "input": "3\n3 0 1",
+      "output": "2",
+      "explanation": "Numbers 0,1,3 are present. 2 is missing from range [0,3]."
+    },
+    {
+      "input": "8\n9 6 4 2 3 5 7 0 1",
+      "output": "8",
+      "explanation": "8 is the only number absent from the range [0,9]."
+    }
+  ],
+  "className": "Solution",
+  "methodName": "missingNumber",
+  "returnType": "int",
+  "parameters": [
+    { "name": "nums", "type": "int[]" }
+  ],
+  "starterCode": "class Solution {\n    public int missingNumber(int[] nums) {\n        // Write your code here\n        return 0;\n    }\n}",
+  "hiddenCases": [
+    { "input": "1\n0", "output": "1", "weight": 10, "caseType": "Boundary" },
+    { "input": "1\n1", "output": "0", "weight": 10, "caseType": "Boundary" },
+    { "input": "5\n0 1 2 3 4", "output": "5", "weight": 20, "caseType": "Normal" },
+    { "input": "9\n9 6 4 2 3 5 7 0 1", "output": "8", "weight": 20, "caseType": "Normal" },
+    { "input": "10\n0 1 2 3 4 5 6 7 8 9", "output": "10", "weight": 20, "caseType": "Edge" },
+    { "input": "6\n3 0 1 4 6 2", "output": "5", "weight": 20, "caseType": "Normal" }
+  ],
+  "timeLimit": 2,
+  "memoryLimit": 256,
+  "maxOutputSize": 64,
+  "ignoreTrailingSpaces": true,
+  "ignoreEmptyLines": false,
+  "caseSensitive": true
+}
+
+
+================================================================
+  VALIDATION RULES
+================================================================
+- "title" is required. Everything else has sensible defaults.
+- "difficulty" must be exactly "Easy", "Medium", or "Hard".
+- "topics" values must match the Allowed Topics list exactly.
+- "caseType" in hiddenCases must be Normal, Edge, Boundary, or Stress.
+- "weight" in hiddenCases should sum to 100 across all cases.
+- Use \\n (escaped newline) inside JSON strings for multi-line inputs.
+- "starterCode" must be valid Java class source with \\n newlines.
+- All numeric fields (timeLimit, memoryLimit, etc.) must be numbers, not strings.
+
+
+================================================================
+  SYSTEM DOCS — How the Import System Works
+================================================================
+
+Frontend (ProblemForm.tsx):
+  - A collapsible "Import from Script" panel sits at the TOP of the
+    New Problem form (above §1 Basic Information).
+  - The admin pastes a JSON string into a textarea.
+  - Clicking "Parse & Fill" runs a parseAndFill() function which:
+      1. JSON.parse() the pasted text
+      2. Validates required fields
+      3. Maps each JSON key directly to the matching ProblemData state field
+      4. Sets the entire form state at once via setData()
+  - On success, a green toast shows "Form filled from script!"
+  - On error, a red toast shows the parse error message.
+  - The import panel does NOT submit the form — it only pre-fills it.
+    The admin still needs to click Publish or Save Draft.
+
+Backend:
+  - No dedicated backend endpoint is needed for script import.
+  - The JSON parsing and state population happen 100% on the frontend.
+  - Once the admin clicks Publish / Save Draft, the normal
+    POST /api/superUserAdmin/problems endpoint is called.
+
+Security:
+  - Only admin-authenticated users can access the Problem Management page.
+  - The parsed JSON data never hits the server until the admin explicitly
+    clicks Publish / Save Draft.
+  - No file upload is involved — the admin pastes raw text.
