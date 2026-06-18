@@ -19,7 +19,7 @@ const MEMORY_LIMIT_MB = parseInt(process.env.JAVA_MEMORY_LIMIT_MB) || 256;
 let isSecurityManagerSupported = true;
 try {
   const { execSync } = require('child_process');
-  const versionOutput = execSync('java -version', { stdio: 'pipe', env: { PATH: process.env.PATH } }).toString();
+  const versionOutput = execSync('java -version 2>&1', { env: { PATH: process.env.PATH } }).toString();
   const match = versionOutput.match(/(?:version|openjdk)\s+"?(\d+)/i);
   if (match) {
     const majorVersion = parseInt(match[1], 10);
