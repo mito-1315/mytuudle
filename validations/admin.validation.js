@@ -58,7 +58,7 @@ const scheduleMaterialValidation = [
 ];
 
 const setConceptValidation = [
-  body('studyMaterialId').isUUID().withMessage('Invalid study material ID format'),
+  body('studyMaterialId').optional({ checkFalsy: true }).isUUID().withMessage('Invalid study material ID format'),
   body('date').optional().matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Date must be YYYY-MM-DD'),
 ];
 

@@ -50,7 +50,23 @@ const setTodayConcept = async (req, res, next) => {
     const { studyMaterialId, date } = req.body;
     const assignedDate = date || new Date().toISOString().split('T')[0];
 
-    if (!studyMaterialId) return error(res, 'studyMaterialId is required.', 400);
+    // If studyMaterialId is falsy, clear/delete the assignment for this date
+    if (!studyMaterialId) {
+      const { error: delErr } = await supabase
+        .from('daily_assignments')
+        .delete()
+        .eq('assigned_date', assignedDate);
+
+      if (delErr) return error(res, `Failed to clear concept: ${delErr.message}`, 500);
+
+      // Unschedule the study material that was assigned to this date
+      await supabase
+        .from('study_materials')
+        .update({ scheduled_date: null })
+        .eq('scheduled_date', assignedDate);
+
+      return success(res, { assignedDate }, 'Concept cleared successfully');
+    }
 
     // Verify study material exists
     const { data: material } = await supabase
