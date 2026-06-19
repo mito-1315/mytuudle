@@ -234,10 +234,41 @@ const getCalendarData = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// DELETE /api/superUserAdmin/scheduler/reset
+// Resets (clears) all assignments for a specific date: concept + challenges
+const resetScheduler = async (req, res, next) => {
+  try {
+    const { date } = req.body;
+
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return error(res, 'A valid date in YYYY-MM-DD format is required.', 400);
+    }
+
+    // Delete the concept (daily_assignment) for the date
+    const { error: assErr } = await supabase
+      .from('daily_assignments')
+      .delete()
+      .eq('assigned_date', date);
+
+    if (assErr) return error(res, `Failed to reset concept: ${assErr.message}`, 500);
+
+    // Delete all challenges for the date
+    const { error: chalErr } = await supabase
+      .from('daily_challenges')
+      .delete()
+      .eq('assigned_date', date);
+
+    if (chalErr) return error(res, `Failed to reset challenges: ${chalErr.message}`, 500);
+
+    return success(res, { date }, `Schedule for ${date} has been reset successfully.`);
+  } catch (err) { next(err); }
+};
+
 module.exports = {
   getTodayAssignments,
   setTodayConcept,
   setTodayChallenges,
   scheduleItem,
   getCalendarData,
+  resetScheduler,
 };

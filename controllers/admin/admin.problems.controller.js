@@ -240,7 +240,24 @@ const updateProblem = async (req, res, next) => {
 // DELETE /api/superUserAdmin/problems/:id
 const deleteProblem = async (req, res, next) => {
   try {
-    await supabase.from('problems').delete().eq('id', req.params.id);
+    const { id } = req.params;
+
+    // Verify problem exists
+    const { data: existing } = await supabase
+      .from('problems')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existing) return error(res, 'Problem not found.', 404);
+
+    const { error: dbErr } = await supabase
+      .from('problems')
+      .delete()
+      .eq('id', id);
+
+    if (dbErr) return error(res, `Failed to delete problem: ${dbErr.message}`, 500);
+
     return success(res, {}, 'Problem deleted');
   } catch (err) { next(err); }
 };

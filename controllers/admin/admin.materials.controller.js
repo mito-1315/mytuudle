@@ -157,6 +157,26 @@ const updateMaterial = async (req, res, next) => {
 const deleteMaterial = async (req, res, next) => {
   try {
     const { id } = req.params;
+
+    // Verify the material exists
+    const { data: existing } = await supabase
+      .from('study_materials')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existing) return error(res, 'Study material not found.', 404);
+
+    // Null out daily_assignments that reference this material
+    // (FK is ON DELETE SET NULL but Supabase may need explicit handling)
+    const { error: assErr } = await supabase
+      .from('daily_assignments')
+      .update({ study_material_id: null })
+      .eq('study_material_id', id);
+
+    if (assErr) return error(res, `Failed to unlink assignments: ${assErr.message}`, 500);
+
+    // Delete the material (cascades to user_study_links automatically)
     const { error: dbErr } = await supabase
       .from('study_materials')
       .delete()

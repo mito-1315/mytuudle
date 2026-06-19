@@ -59,11 +59,13 @@ const scheduleMaterialValidation = [
 
 const setConceptValidation = [
   body('studyMaterialId').isUUID().withMessage('Invalid study material ID format'),
+  body('date').optional().matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Date must be YYYY-MM-DD'),
 ];
 
 const setChallengesValidation = [
-  body('problemIds').isArray({ min: 1 }).withMessage('problemIds must be a non-empty array'),
-  body('problemIds.*').isUUID().withMessage('Each problem ID must be a valid UUID'),
+  body('problemIds').isArray().withMessage('problemIds must be an array'),
+  body('problemIds.*').optional().isUUID().withMessage('Each problem ID must be a valid UUID'),
+  body('date').optional().matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Date must be YYYY-MM-DD'),
 ];
 
 const scheduleItemValidation = [
