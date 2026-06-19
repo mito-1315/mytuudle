@@ -234,8 +234,8 @@ export function StudyMaterialPage() {
           <h1 className="text-foreground" style={{ fontSize: '1.4rem', fontWeight: 700 }}>{topic.title}</h1>
           <div className="flex items-center gap-3 mt-2">
             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${
-              topic.difficulty === 'Beginner' ? 'text-green-600 bg-green-500/10 border-green-500/20 dark:text-green-400' :
-              topic.difficulty === 'Intermediate' ? 'text-amber-600 bg-amber-500/10 border-amber-500/20 dark:text-amber-400' :
+              topic.difficulty === 'Easy' ? 'text-green-600 bg-green-500/10 border-green-500/20 dark:text-green-400' :
+              topic.difficulty === 'Medium' ? 'text-amber-600 bg-amber-500/10 border-amber-500/20 dark:text-amber-400' :
               'text-red-600 bg-red-500/10 border-red-500/20 dark:text-red-400'
             }`}>{topic.difficulty}</span>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">

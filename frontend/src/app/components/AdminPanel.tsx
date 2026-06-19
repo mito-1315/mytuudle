@@ -795,7 +795,7 @@ export function AdminPanel() {
   // Study Materials
   const [materials, setMaterials] = useState<any[]>([])
   const [matTitle, setMatTitle] = useState('')
-  const [matDiff, setMatDiff] = useState('Beginner')
+  const [matDiff, setMatDiff] = useState('Easy')
   const [matTime, setMatTime] = useState('30')
   const [matContent, setMatContent] = useState('')
   const [matLinks, setMatLinks] = useState<{ label: string; url: string; type: string }[]>([])
@@ -957,7 +957,7 @@ export function AdminPanel() {
   // Actions: Study Materials Management
   const resetMatForm = () => {
     setMatTitle('')
-    setMatDiff('Beginner')
+    setMatDiff('Easy')
     setMatTime('30')
     setMatContent('')
     setMatLinks([])
@@ -1365,9 +1365,9 @@ export function AdminPanel() {
                   <div>
                     <label className="block text-xs font-medium text-foreground mb-1.5">Difficulty</label>
                     <select value={matDiff} onChange={e => setMatDiff(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-secondary text-foreground text-sm focus:outline-none">
-                      <option>Beginner</option>
-                      <option>Intermediate</option>
-                      <option>Advanced</option>
+                      <option>Easy</option>
+                      <option>Medium</option>
+                      <option>Hard</option>
                     </select>
                   </div>
                   <div><label className="block text-xs font-medium text-foreground mb-1.5">Estimated Time (min)</label><input value={matTime} onChange={e => setMatTime(e.target.value)} placeholder="e.g. 45" className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-secondary text-foreground text-sm focus:outline-none" /></div>
@@ -1490,7 +1490,7 @@ export function AdminPanel() {
                           onClick={() => {
                             setEditingMaterial(m)
                             setMatTitle(m.title || '')
-                            setMatDiff(m.difficulty || 'Beginner')
+                            setMatDiff(m.difficulty || 'Easy')
                             setMatTime(String(m.readTime || 30))
                             setMatContent(m.description || '')
                             setMatLinks(m.links || [])
