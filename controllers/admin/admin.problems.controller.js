@@ -251,6 +251,16 @@ const deleteProblem = async (req, res, next) => {
 
     if (!existing) return error(res, 'Problem not found.', 404);
 
+    // Explicitly remove all child references before deleting the problem.
+    // Even though ON DELETE CASCADE is set in schema, Supabase PostgREST
+    // may not reliably trigger cascades via the REST API layer.
+    await supabase.from('daily_challenges').delete().eq('problem_id', id);
+    await supabase.from('user_problem_status').delete().eq('problem_id', id);
+    await supabase.from('user_problem_drafts').delete().eq('problem_id', id);
+    await supabase.from('submissions').delete().eq('problem_id', id);
+    await supabase.from('test_cases').delete().eq('problem_id', id);
+    await supabase.from('problem_topics').delete().eq('problem_id', id);
+
     const { error: dbErr } = await supabase
       .from('problems')
       .delete()
