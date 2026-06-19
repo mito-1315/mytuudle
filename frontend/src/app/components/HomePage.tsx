@@ -22,7 +22,8 @@ export function HomePage() {
   useEffect(() => {
     const fetchDaily = async () => {
       try {
-        const res = await api.get('/home/daily')
+        const localToday = new Date().toLocaleDateString('sv-SE')
+        const res = await api.get('/home/daily', { params: { date: localToday } })
         const dailyData = res.data.data
         setData(dailyData)
         if (user) {

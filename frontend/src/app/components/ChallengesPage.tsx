@@ -46,19 +46,25 @@ export function ChallengesPage() {
       try {
         const res = await api.get('/challenges/dates')
         const fetchedDates = res.data.data.dates || []
+        const localToday = new Date().toLocaleDateString('sv-SE')
         if (fetchedDates.length === 0) {
-          const today = new Date().toISOString().split('T')[0]
-          setDates([today])
-          setSelectedDate(today)
+          setDates([localToday])
+          setSelectedDate(localToday)
         } else {
           setDates(fetchedDates)
-          setSelectedDate(fetchedDates[0])
+          const hasToday = fetchedDates.includes(localToday)
+          if (hasToday) {
+            setSelectedDate(localToday)
+          } else {
+            const pastOrToday = fetchedDates.find((d: string) => d <= localToday)
+            setSelectedDate(pastOrToday || fetchedDates[0] || localToday)
+          }
         }
       } catch (err) {
         console.error('Failed to fetch challenge dates:', err)
-        const today = new Date().toISOString().split('T')[0]
-        setDates([today])
-        setSelectedDate(today)
+        const localToday = new Date().toLocaleDateString('sv-SE')
+        setDates([localToday])
+        setSelectedDate(localToday)
       } finally {
         setLoadingDates(false)
       }
