@@ -18,8 +18,8 @@ const updateUserStatusValidation = [
 
 const createProblemValidation = [
   body('title').trim().notEmpty().withMessage('Title is required').isLength({ max: 150 }),
-  body('description').trim().notEmpty().withMessage('Description is required'),
-  body('difficulty').isIn(['easy', 'medium', 'hard']).withMessage('Difficulty must be easy, medium, or hard'),
+  body('statement').trim().notEmpty().withMessage('Statement is required'),
+  body('difficulty').isIn(['Easy', 'Medium', 'Hard']).withMessage('Difficulty must be Easy, Medium, or Hard'),
   body('timeLimit').optional().isInt({ min: 1, max: 10 }).withMessage('Time limit must be an integer between 1 and 10 seconds'),
   body('memoryLimit').optional().isInt({ min: 32, max: 1024 }).withMessage('Memory limit must be between 32 and 1024 MB'),
   body('className').optional().trim().matches(/^[a-zA-Z0-9_]+$/).withMessage('Class name must be alphanumeric'),
@@ -32,8 +32,8 @@ const createProblemValidation = [
 const updateProblemValidation = [
   param('id').isUUID().withMessage('Invalid problem ID format'),
   body('title').optional().trim().notEmpty().withMessage('Title cannot be empty').isLength({ max: 150 }),
-  body('description').optional().trim().notEmpty().withMessage('Description cannot be empty'),
-  body('difficulty').optional().isIn(['easy', 'medium', 'hard']).withMessage('Difficulty must be easy, medium, or hard'),
+  body('statement').optional().trim().notEmpty().withMessage('Statement cannot be empty'),
+  body('difficulty').optional().isIn(['Easy', 'Medium', 'Hard']).withMessage('Difficulty must be Easy, Medium, or Hard'),
   body('timeLimit').optional().isInt({ min: 1, max: 10 }).withMessage('Time limit must be an integer between 1 and 10 seconds'),
   body('memoryLimit').optional().isInt({ min: 32, max: 1024 }).withMessage('Memory limit must be between 32 and 1024 MB'),
 ];
