@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { ChevronLeft, ChevronRight, Clock, BookOpen, Code, ExternalLink, Youtube, Globe, ChevronDown, Calendar } from 'lucide-react'
 import { api } from '../services/api'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 type SyntaxToken = { type: 'keyword' | 'string' | 'comment' | 'number' | 'type' | 'plain'; text: string }
 
@@ -263,13 +265,46 @@ export function StudyMaterialPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Description */}
+          {/* Content / Description rendered as Markdown */}
           <div className="bg-card border border-border rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-4">
               <BookOpen className="w-4 h-4 text-primary" />
-              <h3 className="text-foreground text-sm font-semibold">Overview</h3>
+              <h3 className="text-foreground text-sm font-semibold">Content</h3>
             </div>
-            <p className="text-muted-foreground text-sm leading-relaxed">{detail?.description || 'No overview provided.'}</p>
+            {detail?.description ? (
+              <div className="markdown-body">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    h1: ({ children }) => <h1 className="text-foreground text-xl font-bold mb-3 mt-4 border-b border-border pb-2 first:mt-0">{children}</h1>,
+                    h2: ({ children }) => <h2 className="text-foreground text-lg font-semibold mb-2 mt-5 first:mt-0">{children}</h2>,
+                    h3: ({ children }) => <h3 className="text-foreground text-base font-semibold mb-2 mt-4 first:mt-0">{children}</h3>,
+                    p: ({ children }) => <p className="text-foreground text-sm leading-relaxed mb-3">{children}</p>,
+                    strong: ({ children }) => <strong className="text-foreground font-semibold">{children}</strong>,
+                    em: ({ children }) => <em className="text-muted-foreground italic">{children}</em>,
+                    code: ({ inline, children }: any) => inline
+                      ? <code className="bg-muted text-primary px-1.5 py-0.5 rounded text-xs font-mono">{children}</code>
+                      : <code className="block bg-[#0d1117] text-green-400 px-4 py-3 rounded-lg text-xs font-mono overflow-x-auto mb-3 whitespace-pre">{children}</code>,
+                    pre: ({ children }) => <pre className="bg-[#0d1117] rounded-lg overflow-x-auto mb-3 p-0">{children}</pre>,
+                    ul: ({ children }) => <ul className="text-foreground text-sm list-disc pl-5 mb-3 space-y-1">{children}</ul>,
+                    ol: ({ children }) => <ol className="text-foreground text-sm list-decimal pl-5 mb-3 space-y-1">{children}</ol>,
+                    li: ({ children }) => <li className="text-foreground text-sm leading-relaxed">{children}</li>,
+                    blockquote: ({ children }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground text-sm my-3 bg-primary/5 py-2 pr-3 rounded-r-lg">{children}</blockquote>,
+                    hr: () => <hr className="border-border my-5" />,
+                    a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">{children}</a>,
+                    table: ({ children }) => (
+                      <div className="overflow-x-auto mb-4 rounded-lg border border-border">
+                        <table className="w-full text-xs border-collapse">{children}</table>
+                      </div>
+                    ),
+                    th: ({ children }) => <th className="px-3 py-2 bg-muted text-foreground font-semibold text-left border-b border-border">{children}</th>,
+                    td: ({ children }) => <td className="px-3 py-2 text-foreground border-b border-border/50">{children}</td>,
+                  }}
+                >{detail.description}</ReactMarkdown>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm italic">No content provided for this topic.</p>
+            )}
           </div>
 
           {/* Code Example */}

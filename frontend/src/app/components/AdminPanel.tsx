@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -10,11 +12,125 @@ import {
   ShieldCheck, Download, TrendingUp, Server, CheckCircle2,
   Send, Menu, X, ChevronLeft, ChevronRight, ChevronDown,
   ArrowLeft, Eye, BarChart3, History, FileCode2, Clock, Cpu,
-  CheckCircle, XCircle, AlertCircle, Flame, Target
+  CheckCircle, XCircle, AlertCircle, Flame, Target, Bold, Italic,
+  List, ListOrdered, Link, Code, Heading1, Heading2, Minus
 } from 'lucide-react'
 import { useAuth, useTheme } from '../App'
 import { ProblemForm } from './ProblemForm'
 import { adminService } from '../services/admin.service'
+
+// ── Markdown Editor ──────────────────────────────────────────────
+function MarkdownEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [tab, setTab] = useState<'write' | 'preview'>('write')
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const insert = (before: string, after = '', placeholder = 'text') => {
+    const el = textareaRef.current
+    if (!el) return
+    const start = el.selectionStart
+    const end = el.selectionEnd
+    const selected = value.slice(start, end) || placeholder
+    const newVal = value.slice(0, start) + before + selected + after + value.slice(end)
+    onChange(newVal)
+    setTimeout(() => {
+      el.focus()
+      el.setSelectionRange(start + before.length, start + before.length + selected.length)
+    }, 0)
+  }
+
+  const insertLine = (prefix: string) => {
+    const el = textareaRef.current
+    if (!el) return
+    const start = el.selectionStart
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1
+    const newVal = value.slice(0, lineStart) + prefix + value.slice(lineStart)
+    onChange(newVal)
+    setTimeout(() => { el.focus(); el.setSelectionRange(start + prefix.length, start + prefix.length) }, 0)
+  }
+
+  const tools = [
+    { title: 'Bold', icon: Bold, action: () => insert('**', '**', 'bold text') },
+    { title: 'Italic', icon: Italic, action: () => insert('*', '*', 'italic text') },
+    { title: 'Heading 1', icon: Heading1, action: () => insertLine('# ') },
+    { title: 'Heading 2', icon: Heading2, action: () => insertLine('## ') },
+    { title: 'Bullet List', icon: List, action: () => insertLine('- ') },
+    { title: 'Ordered List', icon: ListOrdered, action: () => insertLine('1. ') },
+    { title: 'Inline Code', icon: Code, action: () => insert('`', '`', 'code') },
+    { title: 'Code Block', icon: FileCode2, action: () => insert('```\n', '\n```', 'code here') },
+    { title: 'Link', icon: Link, action: () => insert('[', '](url)', 'link text') },
+    { title: 'Divider', icon: Minus, action: () => { const el = textareaRef.current; if (!el) return; const pos = el.selectionStart; const newVal = value.slice(0, pos) + '\n---\n' + value.slice(pos); onChange(newVal) } },
+  ]
+
+  return (
+    <div className="rounded-xl border border-border overflow-hidden">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between px-3 py-1.5 bg-muted/60 border-b border-border">
+        <div className="flex items-center gap-0.5">
+          {tools.map(({ title, icon: Icon, action }) => (
+            <button key={title} type="button" title={title} onClick={action}
+              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 ml-2">
+          <button type="button" onClick={() => setTab('write')}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              tab === 'write' ? 'bg-background text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground'
+            }`}>Write</button>
+          <button type="button" onClick={() => setTab('preview')}
+            className={`flex items-center gap-1 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              tab === 'preview' ? 'bg-background text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground'
+            }`}><Eye className="w-3 h-3" /> Preview</button>
+        </div>
+      </div>
+
+      {/* Editor / Preview pane */}
+      {tab === 'write' ? (
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          rows={14}
+          placeholder="Write your content in Markdown...&#10;&#10;## Heading&#10;**bold**, *italic*, `code`&#10;- bullet list&#10;1. numbered list"
+          className="w-full px-4 py-3 bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none resize-y font-mono leading-relaxed"
+          style={{ minHeight: 240 }}
+        />
+      ) : (
+        <div className="px-5 py-4 bg-card min-h-[240px] prose prose-sm max-w-none" style={{ minHeight: 240 }}>
+          {value.trim() ? (
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                h1: ({ children }) => <h1 className="text-foreground text-xl font-bold mb-3 mt-4 border-b border-border pb-2">{children}</h1>,
+                h2: ({ children }) => <h2 className="text-foreground text-lg font-semibold mb-2 mt-4">{children}</h2>,
+                h3: ({ children }) => <h3 className="text-foreground text-base font-semibold mb-2 mt-3">{children}</h3>,
+                p: ({ children }) => <p className="text-foreground text-sm leading-relaxed mb-3">{children}</p>,
+                strong: ({ children }) => <strong className="text-foreground font-semibold">{children}</strong>,
+                em: ({ children }) => <em className="text-muted-foreground italic">{children}</em>,
+                code: ({ inline, children }: any) => inline
+                  ? <code className="bg-muted text-primary px-1.5 py-0.5 rounded text-xs font-mono">{children}</code>
+                  : <code className="block bg-[#0d1117] text-green-400 px-4 py-3 rounded-lg text-xs font-mono overflow-x-auto mb-3">{children}</code>,
+                pre: ({ children }) => <pre className="bg-[#0d1117] rounded-lg overflow-x-auto mb-3">{children}</pre>,
+                ul: ({ children }) => <ul className="text-foreground text-sm list-disc pl-5 mb-3 space-y-1">{children}</ul>,
+                ol: ({ children }) => <ol className="text-foreground text-sm list-decimal pl-5 mb-3 space-y-1">{children}</ol>,
+                li: ({ children }) => <li className="text-foreground text-sm">{children}</li>,
+                blockquote: ({ children }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground text-sm my-3">{children}</blockquote>,
+                hr: () => <hr className="border-border my-4" />,
+                a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{children}</a>,
+                table: ({ children }) => <div className="overflow-x-auto mb-3"><table className="w-full text-xs border-collapse border border-border">{children}</table></div>,
+                th: ({ children }) => <th className="border border-border px-3 py-2 bg-muted text-foreground font-semibold text-left">{children}</th>,
+                td: ({ children }) => <td className="border border-border px-3 py-2 text-foreground">{children}</td>,
+              }}
+            >{value}</ReactMarkdown>
+          ) : (
+            <p className="text-muted-foreground text-sm italic">Nothing to preview yet. Start writing in the Write tab.</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 type Section = 'overview' | 'users' | 'problems' | 'materials' | 'scheduler' | 'analytics' | 'notifications'
 type UserTab = 'analytics' | 'history' | 'code'
@@ -1256,7 +1372,10 @@ export function AdminPanel() {
                   </div>
                   <div><label className="block text-xs font-medium text-foreground mb-1.5">Estimated Time (min)</label><input value={matTime} onChange={e => setMatTime(e.target.value)} placeholder="e.g. 45" className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-secondary text-foreground text-sm focus:outline-none" /></div>
                 </div>
-                <div><label className="block text-xs font-medium text-foreground mb-1.5">Content (Markdown)</label><textarea value={matContent} onChange={e => setMatContent(e.target.value)} rows={8} placeholder="Write content in Markdown..." className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none font-mono" /></div>
+                <div>
+                  <label className="block text-xs font-medium text-foreground mb-1.5">Content (Markdown)</label>
+                  <MarkdownEditor value={matContent} onChange={setMatContent} />
+                </div>
                 
                 {/* Links Management */}
                 <div className="border border-border rounded-lg p-4 bg-muted/30 space-y-3">
