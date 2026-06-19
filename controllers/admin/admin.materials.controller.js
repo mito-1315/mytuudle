@@ -87,7 +87,7 @@ const createMaterial = async (req, res, next) => {
       .from('study_materials')
       .insert({
         title,
-        difficulty:      difficulty || 'Beginner',
+        difficulty:      difficulty || 'Easy',
         description,
         code_example:    codeExample,
         key_takeaways:   keyTakeaways || [],

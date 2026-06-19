@@ -120,7 +120,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
 CREATE TABLE IF NOT EXISTS study_materials (
   id                UUID  PRIMARY KEY DEFAULT gen_random_uuid(),
   title             TEXT  NOT NULL,
-  difficulty        TEXT  CHECK (difficulty IN ('Beginner', 'Intermediate', 'Advanced')),
+  difficulty        TEXT  CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
   description       TEXT,
   code_example      TEXT,             -- Java code
   key_takeaways     JSONB DEFAULT '[]',
