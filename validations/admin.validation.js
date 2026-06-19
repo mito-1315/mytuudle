@@ -41,7 +41,7 @@ const updateProblemValidation = [
 const createMaterialValidation = [
   body('title').trim().notEmpty().withMessage('Title is required').isLength({ max: 150 }),
   body('description').optional().trim(),
-  body('difficulty').isIn(['easy', 'medium', 'hard']).withMessage('Difficulty must be easy, medium, or hard'),
+  body('difficulty').isIn(['Easy', 'Medium', 'Hard']).withMessage('Difficulty must be Easy, Medium, or Hard'),
   body('readTime').optional().isInt({ min: 1 }).withMessage('Read time must be a positive integer'),
   body('scheduledDate').optional().matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Scheduled date must be YYYY-MM-DD'),
 ];
@@ -49,7 +49,7 @@ const createMaterialValidation = [
 const updateMaterialValidation = [
   param('id').isUUID().withMessage('Invalid material ID format'),
   body('title').optional().trim().notEmpty().withMessage('Title cannot be empty').isLength({ max: 150 }),
-  body('difficulty').optional().isIn(['easy', 'medium', 'hard']).withMessage('Difficulty must be easy, medium, or hard'),
+  body('difficulty').optional().isIn(['Easy', 'Medium', 'Hard']).withMessage('Difficulty must be Easy, Medium, or Hard'),
 ];
 
 const scheduleMaterialValidation = [
