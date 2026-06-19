@@ -7,7 +7,7 @@ const { success, error } = require('../utils/response');
 const getDaily = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const today  = new Date().toISOString().split('T')[0];
+    const today  = req.query.date || new Date().toISOString().split('T')[0];
 
     // 1. Today's concept (study material)
     const { data: assignment } = await supabase
