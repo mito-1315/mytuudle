@@ -301,6 +301,10 @@ function ConceptDropdown({ value, options, onChange }: {
             </div>
           </div>
           <div className="max-h-48 overflow-y-auto py-1">
+            {value && (
+              <button key="clear" onClick={() => { onChange('', ''); setOpen(false); setSearch('') }}
+                className="w-full text-left px-4 py-2 text-sm text-destructive hover:bg-muted font-medium border-b border-border">Clear Selection</button>
+            )}
             {filtered.map(t => (
               <button key={t.id} onClick={() => { onChange(t.id, t.title); setOpen(false); setSearch('') }}
                 className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-muted ${t.title === value ? 'text-primary font-medium bg-accent' : 'text-foreground'}`}>{t.title}</button>
@@ -1012,14 +1016,12 @@ export function AdminPanel() {
 
   // Actions: Scheduler Today
   const handleAssignToday = async () => {
-    if (!todayConceptId && todayChallenges.length === 0)
-      return alert('Please select a concept or add at least one challenge first.')
     try {
       const tasks: Promise<any>[] = []
-      if (todayConceptId)           tasks.push(adminService.assignConcept(todayConceptId))
-      if (todayChallenges.length)   tasks.push(adminService.assignChallenges(todayChallenges.map(p => p.id)))
+      tasks.push(adminService.assignConcept(todayConceptId))
+      tasks.push(adminService.assignChallenges(todayChallenges.map(p => p.id)))
       await Promise.all(tasks)
-      alert("Today's concept and challenges have been successfully assigned!")
+      alert("Today's concept and challenges have been successfully updated/assigned!")
       loadScheduler()
     } catch (err) {
       alert('Failed to assign for today.')
@@ -1044,8 +1046,6 @@ export function AdminPanel() {
   }
 
   const openScheduleBoth = () => {
-    if (!todayConceptId && todayChallenges.length === 0)
-      return alert('Please select a concept or add at least one challenge first.')
     // Reuse the schedule modal; we'll signal "both" by setting type to null-ish
     setSchedulingFor({ type: 'concept', id: '__both__', title: 'Concept + Challenges' })
     setShowScheduleModal(true)
@@ -1057,10 +1057,8 @@ export function AdminPanel() {
       if (schedulingFor.id === '__both__') {
         // Schedule both concept and all challenges for the picked date
         const tasks: Promise<any>[] = []
-        if (todayConceptId)
-          tasks.push(adminService.assignConcept(todayConceptId, date))
-        if (todayChallenges.length)
-          tasks.push(adminService.assignChallenges(todayChallenges.map(p => p.id), date))
+        tasks.push(adminService.assignConcept(todayConceptId, date))
+        tasks.push(adminService.assignChallenges(todayChallenges.map(p => p.id), date))
         await Promise.all(tasks)
         alert(`Concept and challenges scheduled for ${date}!`)
       } else {
@@ -1553,9 +1551,12 @@ export function AdminPanel() {
                   className="flex-1 min-w-[160px] py-2.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-all">
                   Assign for Today
                 </button>
+                <button onClick={() => { setTodayConcept(''); setTodayConceptId(''); setTodayChallenges([]) }}
+                  className="px-4 py-2.5 rounded-lg border border-border bg-muted hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20 text-xs text-muted-foreground transition-all">
+                  Reset Form
+                </button>
                 <button onClick={openScheduleBoth}
-                  disabled={!todayConceptId && todayChallenges.length === 0}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-muted border border-border text-xs text-foreground hover:bg-muted/80 transition-all disabled:opacity-40">
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-muted border border-border text-xs text-foreground hover:bg-muted/80 transition-all">
                   <Calendar className="w-3.5 h-3.5" /> Schedule
                 </button>
               </div>
