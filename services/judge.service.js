@@ -226,7 +226,13 @@ function parseTestCaseInput(inputStr, params) {
     return values;
   }
 
-  const lines = inputStr.trim().split(/\r?\n/);
+  let lines = inputStr.trim().split(/\r?\n/);
+  if (lines.length < params.length) {
+    const spaceTokens = inputStr.trim().split(/\s+/).filter(t => t.length > 0);
+    if (spaceTokens.length >= params.length) {
+      lines = spaceTokens;
+    }
+  }
   params.forEach((p, idx) => {
     const rawVal = lines[idx] !== undefined ? lines[idx] : '';
     values[p.name] = parseSingleValue(rawVal, p.type);
