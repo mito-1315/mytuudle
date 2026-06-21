@@ -78,11 +78,17 @@ function compareOutputs(actual, expected, returnType) {
  * Converts a JSON value to its Java source code initialization literal.
  */
 function toJavaLiteral(val, type) {
+  const cleanType = type.replace(/\s+/g, '');
+
   if (val === null || val === undefined) {
+    if (cleanType === 'int') return '0';
+    if (cleanType === 'long') return '0L';
+    if (cleanType === 'float') return '0.0f';
+    if (cleanType === 'double') return '0.0';
+    if (cleanType === 'boolean') return 'false';
+    if (cleanType === 'char') return `'\\0'`;
     return 'null';
   }
-
-  const cleanType = type.replace(/\s+/g, '');
 
   if (cleanType === 'int') {
     return parseInt(val, 10).toString();
@@ -512,8 +518,8 @@ async function judgeSubmission({ code, problem, testCases, userId }) {
       caseType:  tc.case_type,
       status:    'Failed',
       verdict:   'Compilation Error',
-      input:     tc.is_sample ? tc.input : '(hidden)',
-      expected:  tc.is_sample ? tc.expected_output : '(hidden)',
+      input:     tc.input,
+      expected:  tc.expected_output,
       actual:    '',
       timeMs:    0,
     }));
