@@ -1028,17 +1028,10 @@ export function AdminPanel() {
     }
   }
 
-  const handleAssignTodayChallenges = async (updatedProblems: any[]) => {
-    try {
-      const ids = updatedProblems.map(p => p.id)
-      const res = await adminService.assignChallenges(ids)
-      if (res.success) {
-        setTodayChallenges(updatedProblems)
-      }
-    } catch (err) {
-      alert('Failed to update challenges list.')
-    }
+  const handleAssignTodayChallenges = (updatedProblems: any[]) => {
+    setTodayChallenges(updatedProblems)
   }
+
 
   const openSchedule = (type: 'concept' | 'challenge', id: string, title: string) => {
     setSchedulingFor({ type, id, title })
